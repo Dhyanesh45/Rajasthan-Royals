@@ -419,7 +419,7 @@ function downloadCSV(role) {
 }
 
 function renderScatter() {
-  const el = $("p1");
+  const el = $("p2");
   if (!R.view.length) { el.innerHTML = sec("No players match", "Loosen a filter or lower the eligibility limits in the sidebar."); return; }
   el.innerHTML = `<div class="two"><div>${sec("Pressure vs normal level", "Players above the dashed line do better under pressure than in normal situations.")}<div class="card"><div id="sc1"></div></div></div>
     <div>${sec("Reliability vs impact", "Top right: players who add the most runs and do it most often.")}<div class="card"><div id="sc2"></div></div></div></div>
@@ -448,7 +448,7 @@ function renderScatter() {
 }
 
 function renderProfile() {
-  const el = $("p2"), role = R.role, src = R.view.length ? R.view : R.pool;
+  const el = $("p3"), role = R.role, src = R.view.length ? R.view : R.pool;
   if (!src.length) { el.innerHTML = sec("No eligible players", "Lower the eligibility limits in the sidebar to see players."); return; }
   const names = [...src].sort((a, b) => a.rank - b.rank);
   if (!names.some((p) => p.pid === S.profile)) S.profile = names[0].pid;
@@ -484,7 +484,7 @@ function renderProfile() {
 }
 
 function renderPressure() {
-  const el = $("p3"), q = D.meta.pressure_q;
+  const el = $("p4"), q = D.meta.pressure_q;
   const pv = D.pressure_validation || [], ps = D.pressure_validation_stratified || [];
   const pvCols = [["situation", "Ball type"], ["balls", "Balls"], ["strike_rate", "Strike rate"], ["dismissal_%", "Dismissal %"], ["dot_%", "Dot ball %"],
     ["boundary_%", "Boundary %"], ["avg_WP_swing_%", "Avg. swing in win chance (%)"]].filter(([k]) => pv.length && k in pv[0])
@@ -514,7 +514,7 @@ function renderPressure() {
 }
 
 function renderLens() {
-  const el = $("p4"), role = R.role, pr = D.rr_profile || [], fit = D["rr_fit_" + role] || [], sq = D.rr_squad_pressure || [];
+  const el = $("p5"), role = R.role, pr = D.rr_profile || [], fit = D["rr_fit_" + role] || [], sq = D.rr_squad_pressure || [];
   el.innerHTML = (pr.length ? sec("Where RR win and lose under pressure", "IPL 2025-2026. Runs added per 100 pressure balls, with RR's rank among the 10 teams.") +
       `<div class="card"><div id="rr"></div></div><p class="note meta"><b>Pink</b> = RR rank in the bottom half of the league: the auction priorities. This view is context only; player availability never changes the rankings.</p>` : "") +
     `<div class="two"><div>${sec("RR 2026 squad under pressure", "IPL 2025-2026 only. Players with 30 or more pressure balls.", true)}${table("t_sq", sq, [
@@ -542,7 +542,7 @@ function renderLens() {
 }
 
 function renderMethod() {
-  const el = $("p5"), q = D.meta.pressure_q, tr = D.test_results || [], sh = D.split_half || [];
+  const el = $("p7"), q = D.meta.pressure_q, tr = D.test_results || [], sh = D.split_half || [];
   const counts = {}; tr.forEach((t) => (counts[t.status] = (counts[t.status] || 0) + 1));
   const statuses = Object.keys(counts).sort();
   if (!S.testStatus) S.testStatus = new Set(statuses);
@@ -566,10 +566,94 @@ function renderMethod() {
   bindTables(el, renderMethod);
 }
 
-const RENDER = [renderRankings, renderScatter, renderProfile, renderPressure, renderLens, renderMethod];
+
+/* ------------------------------------------------------------------ How sure are we? (bootstrap uncertainty) */
+function renderConfidence() {
+  const el = $("p1"), role = R.role, label = S.role.toLowerCase();
+  const rel = new Map((D["reliability_" + role] || []).map((r) => [r.pid, r]));
+  const rows = D["players_" + role].filter((p) => p.official_rank !== null).sort((a, b) => a.official_rank - b.official_rank)
+    .slice(0, 20).map((p) => ({ ...p, ...(rel.get(p.pid) || {}), rank: Math.round(p.official_rank) }));
+  if (!rows.length) { el.innerHTML = sec("No bootstrap results", "Run the pipeline to build the reliability checks."); return; }
+  const verdict = (s) => (s >= 0.6 ? "Strong case" : s >= 0.4 ? "Likely" : "Close call");
+  const top = rows.slice(0, 10), out = rows.slice(10);
+  const strong = top.filter((r) => r.top10_share >= 0.6).length, close = top.filter((r) => r.top10_share < 0.4);
+  const rivals = [...out].sort((a, b) => b.top10_share - a.top10_share).slice(0, 2);
+  const insight = `${strong} of the 10 submitted ${label} make the top 10 in at least 60% of resamples.` +
+    (close.length ? ` ${close.map((r) => `#${r.rank} ${r.name}`).join(", ")} ${close.length > 1 ? "are close calls" : "is a close call"}` +
+      (rivals.length ? `, level with the best challengers outside the list: ${rivals.map((r) => `#${r.rank} ${r.name} (${pct(r.top10_share)})`).join(", ")}.` : ".") : "");
+  el.innerHTML = sec(`How sure are we? Submitted top 20 ${label}`, "Every rating carries sampling noise. We re-ran the ratings on 1,000 resampled versions of the matches to see how stable each place is.") +
+    `<p class="note callout">${esc(insight)}</p>` +
+    `<div class="card"><div id="conf"></div></div>
+     <p class="note meta">Dot = submitted rating; line = the range it falls in for 90% of resamples. Darker pink = more often in the top 10. The dashed line is the top-10 cut.</p>` +
+    table("t_conf", rows.map((r) => ({ ...r, range: `${f(r.score_lo)} to ${f(r.score_hi)}`, ranks: `${Math.round(r.rank_lo)}–${Math.round(r.rank_hi)}`, verdict: verdict(r.top10_share) })), [
+      { key: "rank", label: "Rank", num: true }, { key: "name", label: "Player" }, { key: "official_score", label: "Rating", num: true, fmt: (v) => f(v) },
+      { key: "range", label: "90% range" }, { key: "top10_share", label: "Chance of top 10", prog: true, fmt: (v) => pct(v), help: "Share of 1,000 resamples in which the player finished in the top 10" },
+      { key: "rank_median", label: "Typical rank", num: true, fmt: (v) => (v === null || v === undefined ? "" : String(Math.round(v))) },
+      { key: "ranks", label: "Rank range (90%)" }, { key: "verdict", label: "Verdict", cls: (v) => "v-" + v.split(" ")[0].toLowerCase() }]);
+  bindTables(el, renderConfidence);
+  const y = rows.map((r) => r.rank), sc = rows.map((r) => r.official_score);
+  const lay = layout(Math.max(300, 26 * rows.length + 90), false, { margin: { l: 6, r: 24, t: 10, b: 8 } });
+  lay.yaxis = Object.assign(lay.yaxis, { autorange: "reversed", tickvals: y, ticktext: rows.map((r) => `${r.rank}. ${esc(r.name)}`), showgrid: false, tickfont: { color: C.INK, size: 12 } });
+  lay.xaxis = Object.assign(lay.xaxis, { title: { text: "Pressure rating (90% range across resamples)", font: { color: C.MUTED, size: 12 } }, zeroline: true, zerolinecolor: C.LINE });
+  lay.shapes = [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 10.5, y1: 10.5, line: { color: C.PINK_DEEP, dash: "dash", width: 1 } }];
+  lay.annotations = [{ xref: "paper", x: 1, xanchor: "right", y: 10.5, yanchor: "bottom", showarrow: false, text: "top-10 cut", font: { size: 11, color: C.PINK_DEEP } }];
+  plot("conf", [{ type: "scatter", mode: "markers", x: sc, y, customdata: rows.map((r) => [r.name, r.score_lo, r.score_hi, r.top10_share]),
+    error_x: { type: "data", symmetric: false, array: rows.map((r) => r.score_hi - r.official_score), arrayminus: rows.map((r) => r.official_score - r.score_lo), color: C.FADED, thickness: 2, width: 0 },
+    marker: { size: 11, color: rows.map((r) => r.top10_share), colorscale: [[0, "#F6D5E6"], [1, C.PINK_DEEP]], cmin: 0, cmax: 0.8, line: { width: 0 } },
+    hovertemplate: "<b>%{customdata[0]}</b><br>Rating %{x:.2f}<br>90% range %{customdata[1]:.2f} to %{customdata[2]:.2f}<br>Top 10 in %{customdata[3]:.0%} of resamples<extra></extra>" }], lay);
+}
+
+/* ------------------------------------------------------------------ RR Auction Board (context only; rankings unchanged) */
+function availability(p) {
+  const st = D.retention[String(p.pid)] || PENDING, team = p.ipl_2026_team;
+  if (p.country === "Pakistan") return { text: "Not expected (no Pakistani player in the IPL since 2008)", cls: "na", sign: false };
+  if (team === "Rajasthan Royals") return { text: st === RELEASED ? "Released by RR: buy back" : "Already at RR: retain", cls: "rr", sign: true };
+  if (st === RETAINED) return { text: `Retained by ${team}`, cls: "na", sign: false };
+  if (st === RELEASED) return { text: `Released by ${team}: auction target`, cls: "go", sign: true };
+  if (p.country === "Bangladesh") return { text: "Uncertain (no Bangladeshi player in IPL 2026)", cls: "maybe", sign: true };
+  if ((!team || team === "None") && p.last_season <= 2024)
+    return { text: `No match since ${p.last_season}: check he is still playing`, cls: "na", sign: false };
+  if (!team || team === "None") return { text: "No IPL 2026 squad: auction target", cls: "go", sign: true };
+  return { text: `${team}: only if released`, cls: "maybe", sign: true };
+}
+function renderAuction() {
+  const el = $("p6"), needs = (D.rr_profile || []).filter((r) => r.need && ["PP", "MID", "DEATH"].includes(r.key));
+  const pending = Object.values(D.retention).every((s) => s === PENDING);
+  if (S.onlySign === undefined) S.onlySign = false;
+  const cards = needs.map((n, i) => {
+    const role = n.role === "Batting" ? "bat" : "bowl", ph = n.key.toLowerCase();
+    let pool = D["players_" + role].filter((p) => p.official_rank !== null && (p[ph + "_balls"] || 0) >= 30)
+      .map((p) => ({ ...p, phase_value: p[ph + "_value"], phase_balls: p[ph + "_balls"], av: availability(p) }));
+    if (S.onlySign) pool = pool.filter((p) => p.av.sign);
+    pool.sort((a, b) => b.phase_value - a.phase_value);
+    const top = pool.slice(0, 6);
+    const ord = (k) => k + (["th", "st", "nd", "rd"][(k % 100 - 20) % 10] || ["th", "st", "nd", "rd"][k % 100] || "th");
+    return `<div class="need">
+      <div class="need-head"><div><h3>${esc(n.role)} · ${esc(n.area)}</h3>
+        <p>RR rank <b>${ord(n.rr_rank_of_10)} of 10</b> · ${f(n.rr_value_per100, 1, true)} runs per 100 pressure balls (league average ${f(n.ipl_avg, 1, true)})</p></div>
+        <span class="need-tag">Need ${i + 1}</span></div>` +
+      (top.length ? table("t_need" + i, top.map((p, j) => ({ ...p, pos: j + 1 })), [
+        { key: "pos", label: "#", num: true },
+        { key: "name", label: "Player", fmt: (v, r) => `${v}${r.overseas === "Yes" ? "  ✈" : ""}` },
+        { key: "phase_value", label: "Value in this phase", num: true, fmt: (v) => f(v, 1, true), help: "Runs added per 100 pressure balls in this phase (shrunk for small samples)" },
+        { key: "phase_balls", label: "Pressure balls", num: true },
+        { key: "official_rank", label: "Overall rank", num: true, fmt: (v) => `#${Math.round(v)}` },
+        { key: "country", label: "Country" },
+        { key: "av", label: "Availability", fmt: (v) => v.text, cls: (v) => "av-" + v.cls }]) : `<p class="note">No eligible players with 30+ pressure balls in this phase${S.onlySign ? " who RR can sign" : ""}.</p>`) +
+      `</div>`;
+  }).join("");
+  el.innerHTML = sec("RR Auction Board", "RR's weakest pressure phases (IPL 2025-2026) and the eligible players who add the most runs under pressure in exactly that phase.") +
+    `<div class="board-bar"><label class="toggle"><input type="checkbox" id="only_sign"${S.onlySign ? " checked" : ""}> Only players RR can sign</label>
+     <span class="note">${pending ? "IPL 2027 retention lists not loaded yet: availability is based on IPL 2026 squads." : "Availability uses the loaded IPL 2027 retention lists."} ✈ = overseas player.</span></div>` +
+    cards + `<p class="note">Context only: this board re-sorts the same ratings by phase. It never changes the submitted rankings, which ignore team, nationality and availability.</p>`;
+  $("only_sign").addEventListener("change", (e) => { S.onlySign = e.target.checked; renderAuction(); });
+  bindTables(el, renderAuction);
+}
+
+const RENDER = [renderRankings, renderConfidence, renderScatter, renderProfile, renderPressure, renderLens, renderAuction, renderMethod];
 function renderTab() {
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.tab) === S.tab)));
-  for (let i = 0; i < 6; i++) $("p" + i).hidden = i !== S.tab;
+  for (let i = 0; i < RENDER.length; i++) $("p" + i).hidden = i !== S.tab;
   RENDER[S.tab]();
 }
 function update() {
@@ -597,7 +681,7 @@ function bindStatic() {
   document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { S.tab = Number(b.dataset.tab); renderTab(); }));
   $("tabs").addEventListener("keydown", (e) => {
     if (!["ArrowRight", "ArrowLeft"].includes(e.key)) return;
-    S.tab = (S.tab + (e.key === "ArrowRight" ? 1 : 5)) % 6; renderTab(); document.querySelector(`#tabs button[data-tab="${S.tab}"]`).focus();
+    S.tab = (S.tab + (e.key === "ArrowRight" ? 1 : RENDER.length - 1)) % RENDER.length; renderTab(); document.querySelector(`#tabs button[data-tab="${S.tab}"]`).focus();
   });
   // Sidebar: collapsible on desktop (remembered per browser), slide-in drawer on small screens
   const narrow = () => window.matchMedia("(max-width: 900px)").matches;

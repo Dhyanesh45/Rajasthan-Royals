@@ -280,3 +280,19 @@ select.dd, .dd-btn, .search { box-shadow: none; height: 34px; }
 .chat-btn { min-height: 44px; padding: 8px 18px 8px 14px; font-size: 15px; gap: 8px; box-shadow: 0 6px 16px rgba(201,0,104,.24); }
 .chat-btn svg { width: 22px; height: 22px; }
 .chat { bottom: 76px; }
+
+/* ---------- How sure are we? + Auction board ---------- */
+.callout { background: var(--pink-soft); border: 1px solid var(--pink-line); color: var(--ink); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; font-size: 13.5px; }
+.v-strong { color: var(--ok); font-weight: 600; } .v-likely { color: var(--ink); font-weight: 600; } .v-close { color: var(--pink-deep); font-weight: 600; }
+.board-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 0 0 16px; }
+.board-bar .note { margin: 0; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.toggle input { accent-color: var(--pink); width: 16px; height: 16px; margin: 0; }
+.need { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+.need-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.need-head h3 { font-size: 16px; font-weight: 700; margin: 0; text-transform: none; }
+.need-head p { font-size: 13px; color: var(--muted); margin: 3px 0 0; }
+.need-head b { color: var(--pink-deep); }
+.need-tag { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--pink-deep); background: var(--pink-soft); border: 1px solid var(--pink-line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.need .tbl { border: none; border-radius: 0; }
+.av-go { color: var(--ok); font-weight: 600; } .av-rr { color: var(--pink-deep); font-weight: 600; } .av-maybe { color: var(--ink); } .av-na { color: var(--muted); text-decoration: line-through; }
