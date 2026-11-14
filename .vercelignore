@@ -1,0 +1,4 @@
+# Vercel deploys only the static web app; the Streamlit files are for Render and are not uploaded
+/*
+!/web
+!/vercel.json
