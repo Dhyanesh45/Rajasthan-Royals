@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halla BOL · Pressure Ratings</title>
+<meta name="description" content="Halla BOL: pressure ratings for batters and bowlers, IPL and T20I 2022-2026, for Rajasthan Royals' SupeRR Selector.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="rr_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" defer></script>
+<script src="chat.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="loader" id="loader" role="status" aria-live="polite" aria-label="Loading pressure ratings">
+  <div class="loader-box"><img src="rr_logo.png" alt=""><div class="hb-word">Halla <b>BOL</b></div>
+  <div class="loader-sub">Loading pressure ratings</div><div class="loader-bar" aria-hidden="true"><i></i></div></div>
+</div>
+
+<aside class="side" id="side" aria-label="Settings">
+  <div class="brand"><img src="rr_logo.png" alt="Rajasthan Royals">
+    <div><div class="hb-word">Halla <b>BOL</b></div><div class="hb-tag">Cricket Analytics &amp; Pressure Ratings</div></div></div>
+  <div class="forrr">For <b>Rajasthan Royals</b> · SupeRR Selector S2</div>
+  <div class="side-label">Rankings for</div>
+  <div class="seg" role="radiogroup" aria-label="Rankings for">
+    <button type="button" role="radio" data-role="Batters">Batters</button>
+    <button type="button" role="radio" data-role="Bowlers">Bowlers</button>
+  </div>
+
+  <details class="grp" open><summary>Rating weights</summary>
+    <div class="srow" title="Runs added on pressure balls, compared with other players in the same situation"><span>Pressure Performance</span><b id="w_p_v"></b></div>
+    <input type="range" id="w_p" min="0" max="100" aria-label="Pressure Performance weight">
+    <div class="srow" title="How much better or worse the player is under pressure than in normal situations"><span>Pressure vs Normal Level</span><b id="w_d_v"></b></div>
+    <input type="range" id="w_d" min="0" max="100" aria-label="Pressure vs Normal Level weight">
+    <div class="srow" title="Share of pressure matches where the player beat the average for that situation"><span>Consistency</span><b id="w_c_v"></b></div>
+    <input type="range" id="w_c" min="0" max="100" aria-label="Consistency weight">
+    <div class="weights" id="weights"></div>
+    <div class="note" id="zero_note" hidden>All weights are at zero. Ranking by pressure performance only.</div>
+  </details>
+
+  <details class="grp" open><summary>Eligibility</summary>
+    <div class="srow"><span>Minimum Pressure Balls</span><b id="min_p_v"></b></div>
+    <input type="range" id="min_p" max="400" step="10" aria-label="Minimum pressure balls">
+    <div class="srow"><span>Minimum Total Balls</span><b id="min_b_v"></b></div>
+    <input type="range" id="min_b" min="0" max="1500" step="50" aria-label="Minimum total balls">
+    <label class="lbl" for="since">Played In or After</label>
+    <select class="dd" id="since"><option>2022</option><option>2023</option><option>2024</option><option>2025</option><option>2026</option></select>
+  </details>
+  <button type="button" class="btn full" id="reset">↺ Reset to submitted settings</button>
+
+  <details class="grp"><summary>More filters</summary>
+    <div id="style_wrap"><label class="lbl">Bowling Style</label><div class="pop" id="style_pop"></div></div>
+    <div class="srow"><span>Minimum Share of Balls in IPL</span><b id="min_ipl_v"></b></div>
+    <input type="range" id="min_ipl" min="0" max="100" step="10" aria-label="Minimum share of balls in IPL">
+  </details>
+  <details class="grp"><summary>Display</summary>
+    <div class="srow"><span>Players in Chart</span><b id="top_n_v"></b></div>
+    <input type="range" id="top_n" min="5" max="50" aria-label="Players in chart">
+  </details>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<main class="main"><div class="wrap">
+  <button type="button" class="menu-btn" id="menu">☰ Settings</button>
+  <header class="head" id="head"></header>
+  <div class="filterbar">
+    <input class="search" id="search" type="search" aria-label="Search player" placeholder="Search player, or tap the mic and say a name" autocomplete="off">
+    <button type="button" class="mic" id="mic" aria-label="Voice search: say a player name" title="Voice search: say a player name">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
+    </button>
+    <select class="dd" id="seasons" aria-label="Seasons"></select>
+    <select class="dd" id="competition" aria-label="Competition">
+      <option value="All">All competitions</option><option value="IPL">Domestic (IPL)</option><option value="T20I">International (T20I)</option>
+    </select>
+  </div>
+  <section class="kpis" id="kpis" aria-label="Key numbers"></section>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="0">Rankings</button><button role="tab" data-tab="1">Pressure vs Normal</button>
+    <button role="tab" data-tab="2">Player Profile</button><button role="tab" data-tab="3">Where Pressure Lives</button>
+    <button role="tab" data-tab="4">RR Squad Lens</button><button role="tab" data-tab="5">Method &amp; Tests</button>
+  </nav>
+  <section class="panel" role="tabpanel" id="p0"></section>
+  <section class="panel" role="tabpanel" id="p1" hidden></section>
+  <section class="panel" role="tabpanel" id="p2" hidden></section>
+  <section class="panel" role="tabpanel" id="p3" hidden></section>
+  <section class="panel" role="tabpanel" id="p4" hidden></section>
+  <section class="panel" role="tabpanel" id="p5" hidden></section>
+</div></main>
+
+<button type="button" class="chat-btn" id="chat_btn" aria-expanded="false" aria-controls="chat" title="Ask Halla BOL about players, ratings and RR">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><path d="M9 13v1M15 13v1M2 13v3M22 13v3"/></svg>
+  Chat
+</button>
+<div class="chat" id="chat" role="dialog" aria-label="Ask Halla BOL" hidden>
+  <div class="chat-head"><b>Ask Halla BOL</b><span>Assistant · answers from this dashboard's data</span></div>
+  <div class="chat-msgs" id="chat_msgs" aria-live="polite"></div>
+  <div class="chat-quick"><button type="button" class="btn" data-q="top5">Top 5</button>
+    <button type="button" class="btn" data-q="What is a pressure ball?" title="What counts as a pressure ball">Pressure?</button>
+    <button type="button" class="btn" data-q="Where are RR weak?">RR gaps</button></div>
+  <form class="chat-form" id="chat_form"><input id="chat_q" aria-label="Ask a question" placeholder="e.g. Where does Hazlewood rank?" autocomplete="off">
+    <button type="submit" class="btn primary">Ask</button></form>
+  <button type="button" class="chat-clear" id="chat_clear" hidden>Clear chat</button>
+</div>
+</body>
+</html>
