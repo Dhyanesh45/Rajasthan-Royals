@@ -599,8 +599,24 @@ function bindStatic() {
     if (!["ArrowRight", "ArrowLeft"].includes(e.key)) return;
     S.tab = (S.tab + (e.key === "ArrowRight" ? 1 : 5)) % 6; renderTab(); document.querySelector(`#tabs button[data-tab="${S.tab}"]`).focus();
   });
-  $("menu").addEventListener("click", () => document.body.classList.add("side-open"));
-  $("scrim").addEventListener("click", () => document.body.classList.remove("side-open"));
+  // Sidebar: collapsible on desktop (remembered per browser), slide-in drawer on small screens
+  const narrow = () => window.matchMedia("(max-width: 900px)").matches;
+  const resizeCharts = () => setTimeout(() => document.querySelectorAll(".js-plotly-plot").forEach((p) => { if (p.offsetParent) Plotly.Plots.resize(p); }), 220);
+  const setSide = (open) => {
+    if (narrow()) document.body.classList.toggle("side-open", open);
+    else {
+      document.body.classList.toggle("side-collapsed", !open);
+      try { localStorage.setItem("hb_side", open ? "open" : "closed"); } catch (e) { /* storage blocked: still works for this visit */ }
+      resizeCharts();
+    }
+    $("menu").setAttribute("aria-expanded", String(open));
+    if (open) $("side_close").focus(); else $("menu").focus();
+  };
+  try { if (localStorage.getItem("hb_side") === "closed" && !narrow()) document.body.classList.add("side-collapsed"); } catch (e) { /* ignore */ }
+  $("menu").setAttribute("aria-expanded", String(!document.body.classList.contains("side-collapsed")));
+  $("menu").addEventListener("click", () => setSide(true));
+  $("side_close").addEventListener("click", () => setSide(false));
+  $("scrim").addEventListener("click", () => setSide(false));
   bindVoice(); bindChat();
 }
 

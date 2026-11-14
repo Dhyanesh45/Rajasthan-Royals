@@ -236,3 +236,47 @@ details.fit p { margin: 0 0 8px; }
 @media (prefers-reduced-motion: no-preference) { .loader-bar i { animation: bar 1s ease-in-out infinite; } }
 
 .kpis + .two { margin-top: 22px; }
+
+/* ================= collapsible sidebar + cleaner surfaces ================= */
+.side { padding-top: 22px; transition: transform 220ms ease-out; }
+.main { transition: margin-left 220ms ease-out; }
+.side-close { position: absolute; top: 14px; right: 12px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0;
+  border: none; border-radius: 8px; background: transparent; color: var(--muted); transition: background-color 150ms ease-out, color 150ms ease-out; }
+@media (hover: hover) { .side-close:hover { background: var(--pink-soft); color: var(--pink-deep); } }
+.menu-btn { align-items: center; gap: 8px; height: 34px; padding: 0 12px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--ink); font-size: 13px; font-weight: 500; transition: border-color 150ms ease-out, color 150ms ease-out; }
+@media (hover: hover) { .menu-btn:hover { border-color: var(--pink); color: var(--pink-deep); } }
+body.side-collapsed .side { transform: translateX(-100%); }
+body.side-collapsed .main { margin-left: 0; }
+body.side-collapsed .menu-btn { display: inline-flex; }
+@media (max-width: 900px) { .menu-btn { display: inline-flex; } body.side-collapsed .side { transform: translateX(-100%); } }
+
+/* calmer sidebar */
+.brand { gap: 8px; margin-top: 6px; }
+.brand img { height: 72px; }
+.hb-word { font-size: 18px; }
+.forrr { padding: 8px 0 14px; }
+details.grp { margin-top: 10px; }
+
+/* flatter controls: one border, no drop shadows */
+select.dd, .dd-btn, .search { box-shadow: none; height: 34px; }
+.mic { width: 34px; height: 34px; }
+.card, .lb, .tbl { box-shadow: none; }
+.filterbar { margin-bottom: 18px; }
+.controls { margin-bottom: 16px; }
+
+/* KPI cards: quiet surface, accent only on the number */
+.kpis { gap: 12px; margin-bottom: 22px; }
+.kpi { border-left: 1px solid var(--line); box-shadow: none; min-height: 0; padding: 14px 16px; }
+.kpi-value { font-size: clamp(22px, 1.9vw, 26px); margin-top: 6px; }
+.kpi-sub { margin-top: 4px; }
+
+/* header: lighter crumb, more air under the title */
+.head { padding-bottom: 18px; margin-bottom: 18px; }
+.crumb img { height: 24px; }
+.title { margin-top: 10px; }
+
+/* smaller, less dominant chat button */
+.chat-btn { min-height: 44px; padding: 8px 18px 8px 14px; font-size: 15px; gap: 8px; box-shadow: 0 6px 16px rgba(201,0,104,.24); }
+.chat-btn svg { width: 22px; height: 22px; }
+.chat { bottom: 76px; }
