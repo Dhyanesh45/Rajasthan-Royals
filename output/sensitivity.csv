@@ -1,0 +1,5 @@
+role,pressure_q,rank_spearman_vs_base,top10_overlap,new_in_top10
+bat,0.2,0.935,6,"Kusal Mendis, Abhishek Sharma, Sai Sudharsan, Ashutosh Sharma"
+bat,0.3,0.904,7,"Abhishek Sharma, Rovman Powell, Sai Sudharsan"
+bowl,0.2,0.911,8,"Shaheen Afridi, Gerald Coetzee"
+bowl,0.3,0.905,7,"Varun Chakravarthy, Nasum Ahmed, Anshul Kamboj"

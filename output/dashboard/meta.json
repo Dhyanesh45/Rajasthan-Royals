@@ -1,0 +1,31 @@
+{
+  "official": {
+    "W_PRESSURE": 0.6,
+    "W_DELTA": 0.15,
+    "W_CONSISTENCY": 0.25,
+    "MIN_P_BALLS": 100,
+    "MIN_ALL_BALLS": 200,
+    "RECENT_FROM": 2022
+  },
+  "pressure_q": 0.25,
+  "threshold": 1.2280306122744422,
+  "strong_only": true,
+  "pool_min_pressure_balls": 30,
+  "players": {
+    "bat": 217,
+    "bowl": 242
+  },
+  "shrinkage": {
+    "bat": {
+      "kp": 353.4404334556862,
+      "kn": 514.9741808041713,
+      "league": 0.6004993757802747
+    },
+    "bowl": {
+      "kp": 516.2041268904891,
+      "kn": 1439.4516282522493,
+      "league": 0.4996580027359781
+    }
+  },
+  "consistency_prior": 8
+}

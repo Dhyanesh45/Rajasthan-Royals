@@ -1,0 +1,80 @@
+id,rule,status,detail
+DQ-01,No duplicate ball records,PASS,"0 duplicate (match, innings, ball) keys"
+DQ-02,Every striker/bowler id maps to a player,PASS,0 deliveries with unmapped player ids
+DQ-03,Every delivery belongs to a valid match,PASS,0 deliveries with unknown match_id
+DQ-04,Critical fields not null,PASS,"0 nulls across match_id, innings, overid, striker_id, bowler_id, runs, batting_team_id, bowling_team_id"
+DQ-05,Only innings 1-2 used; super overs (3-4) excluded,PASS,"innings in model data: [np.int64(1), np.int64(2)]; raw also has 3-4 (super overs)"
+DQ-06,Valid over numbers and <=6 legal balls per over,PASS,overs 1-20: True; overs with >6 legal balls: 1 of 32337
+DQ-07,Wides/no-balls not legal; byes & leg-byes not charged to bowler,PASS,"7710 wides, 3276 byes/leg-byes checked"
+DQ-08,Batter's team matches competition squad mapping,PASS,100.00% of deliveries match
+DQ-09,Data from 2022 onwards,PASS,earliest match 2022-01-22
+DQ-10,Batters appear in that match's playing XI,PASS,99.96% of deliveries
+PR-01,"High required rate (RRR 10-15, last 8 overs, 4+ wickets in hand) -> pressure [contest alive: WP 5-95%]",PASS,"75% classed pressure (n=7712; expected > 60%). Including already-decided games (WP <5% or >95%): 70%, by design, since a decided game carries no stakes"
+PR-02,"Few wickets left in a live chase (7-8 down, RRR 8-12) -> pressure [contest alive: WP 5-95%]",PASS,"89% classed pressure (n=522; expected > 60%). Including already-decided games (WP <5% or >95%): 60%, by design, since a decided game carries no stakes"
+PR-03,"Limited balls in a close chase (last 2 overs, need 8-20) -> pressure [contest alive: WP 5-95%]",PASS,"98% classed pressure (n=1003; expected > 80%). Including already-decided games (WP <5% or >95%): 69%, by design, since a decided game carries no stakes"
+PR-04,"Close match (chase, WP 35-65%, last 5 overs) -> pressure [contest alive: WP 5-95%]",PASS,"100% classed pressure (n=1580; expected > 80%). Including already-decided games (WP <5% or >95%): 100%, by design, since a decided game carries no stakes"
+PR-06,"Comfortable chase (RRR < 6, <=2 down, 10+ overs left) -> low pressure",PASS,5% classed pressure (n=4021; expected < 15%)
+PR-08,"Defending a small target late (need <=12 off last 12, bowling side) -> pressure [contest alive: WP 5-95%]",PASS,"98% classed pressure (n=587; expected > 80%). Including already-decided games (WP <5% or >95%): 58%, by design, since a decided game carries no stakes"
+PR-07,"Early innings, wickets intact -> not high pressure",PASS,15% classed pressure (n=11394)
+PR-05,Death overs not automatically pressure; decided by match state,PASS,30% of death balls are pressure; lopsided death balls (WP>95%): 5%
+PR-09,Early collapse (4+ down inside 8 overs) -> elevated pressure,LIMITATION,"9% vs 25% overall. In chases the game is usually already lost (median WP 8%); batting first, a stakes-based definition does not capture 'rebuild' pressure. Reported as a limitation."
+PR-10,Super overs explicitly excluded,PASS,innings 3-4 dropped in s01_prepare
+BAT-01,Strike rate recomputed from raw CSV (Suryakumar Yadav),PASS,raw 165.06 vs pipeline 165.06
+BAT-02,Batting average recomputed from raw CSV (Suryakumar Yadav),PASS,"raw 38.44 (117 dismissals incl. as non-striker) vs pipeline 38.44; reported for reference, not used in the rating (averages ignore balls faced and match context)"
+BAT-03,Boundary % computed on legal balls faced,PASS,Suryakumar Yadav: 24.3%
+BAT-04,Pressure strike rate uses pressure balls only,PASS,764 pressure balls; SR 167.02
+BAT-05,Delta = pressure value - normal value,PASS,checked for all eligible batters
+BAT-06,Consistency measured match by match,PASS,"share of pressure matches beating context, shrunk"
+BAT-07,Low-score and failure innings identified,PASS,386 low-score innings (<10 runs off 10+ balls) flagged; 960 of 2403 pressure matches counted as failures (below situation average) in the consistency component
+BAT-08,Non-striker dismissals not charged to the striker,PASS,274 non-striker dismissals checked
+BAT-09,Unusual dismissals handled,PASS,"run out / retired out / obstructing: batter out, bowler not credited"
+BAT-10,Minimum sample enforced,PASS,all eligible batters have >= 100 pressure balls
+BWL-01,Economy recomputed from raw CSV (Krunal Pandya),PASS,raw 7.814 vs pipeline 7.814
+BWL-02,Bowling strike rate (legal balls per wicket),PASS,Krunal Pandya: 22.4 balls per wicket
+BWL-03,Run-outs not credited to bowler,PASS,0 run-outs credited
+BWL-04,Dot-ball % on legal balls,PASS,Krunal Pandya: 31.7%
+BWL-05,Pressure economy uses pressure balls only,PASS,same pressure flag as batting (BAT-04)
+BWL-06,Death overs = overs 16-20,PASS,phase mapping checked
+BWL-07,Bowling delta = pressure - normal,PASS,checked for all eligible bowlers
+BWL-08,Bowling consistency match by match,PASS,as BAT-06
+BWL-09,Extras charged correctly,PASS,see DQ-07
+BWL-10,Minimum sample enforced,PASS,all eligible bowlers have >= 100 pressure balls
+ML-01,Small samples shrunk toward baseline,PASS,108 small-sample batters; mean |raw| 41.6 -> |shrunk| 3.5 per 100
+ML-02,Pressure compared with player's own baseline,PASS,delta component (BAT-05/BWL-07)
+ML-03,Batters and bowlers ranked separately,PASS,two independent rating pools
+ML-04,IPL vs T20I differences handled,PASS,format/season in WP & run expectancy; separate context baselines; opponent adjustment
+ML-05,Repeated performance credited,PASS,consistency component (25%)
+ML-06,Outliers investigated,INFO,0 bowlers with |z|>3 on raw pressure value; the Sufiyan Muqeem case (+143/100 vs weak sides) led to the opposition-quality filter
+ML-07,Eligibility sensitivity (min pressure balls 60; pass = 8+/10 kept),PASS,"top-10 overlap bat 10/10, bowl 9/10"
+ML-07,Eligibility sensitivity (min pressure balls 150; pass = 8+/10 kept),PASS,"top-10 overlap bat 8/10, bowl 10/10"
+ML-08,"Weight sensitivity (0.5, 0.25, 0.25)",PASS,"top-10 overlap bat 9/10, bowl 8/10"
+ML-08,"Weight sensitivity (0.7, 0.1, 0.2)",PASS,"top-10 overlap bat 9/10, bowl 10/10"
+ML-08,"Weight sensitivity (0.33, 0.33, 0.33)",PASS,"top-10 overlap bat 9/10, bowl 8/10"
+ML-08,"Weight sensitivity (1.0, 0.0, 0.0)",PASS,"top-10 overlap bat 7/10, bowl 8/10"
+ML-09,No duplicate players in a top 10,PASS,ids and names unique
+ML-10,Components standardised; score reproducible from them (bat),PASS,"z-scores, weights from config.py"
+ML-10,Components standardised; score reproducible from them (bowl),PASS,"z-scores, weights from config.py"
+EL-01,RR players included in rankings,PASS,18 RR player-ratings in pool
+EL-02,Other franchises' players included,PASS,150 in pool
+EL-03/04,Players without an IPL 2026 squad included,PASS,86 in pool
+EL-05/06,Retirement not a filter; recency rule does not change the top 10s,PASS,recency rule 2022+; re-ranked with no recency rule: top 10s identical
+EL-07,"Pakistan players rated, availability flagged only in RR lens",PASS,14 Pakistan player-ratings in pool; EXCLUDE_TEAMS empty
+EL-08,Bangladesh players not excluded,PASS,7 in pool
+EL-09,Overseas status recorded (commentary only),PASS,overseas flag in RR lens tables
+EL-10,"Unknown availability flagged, not assumed",PASS,every pick carries an explicit availability label
+RK-01,Top 10 bat: exactly 10 unique players,PASS,"Vaibhav Sooryavanshi, Suryakumar Yadav, Reeza Hendricks, Travis Head, Ryan Rickelton, Namboori Tilak Varma, Tim David, Virat Kohli, Josh Inglis, Bhanuka Rajapaksa"
+RK-02,Top 10 bowl: exactly 10 unique players,PASS,"Krunal Pandya, Kuldeep Yadav, Josh Hazlewood, Mitchell Santner, Mohammad Nawaz, Akeal Hosein, Adam Zampa, Sunil Narine, Maheesh Theekshana, Patrick Cummins"
+RK-03,Ranks follow score (only near-ties < 0.01 may be re-ordered),PASS,score order respected outside declared near-ties
+RK-04,All picks meet eligibility rules,PASS,
+RK-05,Every rank traceable to source calculations,PASS,ratings_*.csv hold every component; ML-10 recomputes scores
+RK-06,Report tables match final rankings,PASS,report top-10 tables vs ratings files
+RK-07,Near-ties (gap < 0.01) ordered by bootstrap top-10 share,PASS,"bat: Josh Inglis vs Bhanuka Rajapaksa gap 0.0002, top-10 share 39% vs 35% -> order kept; bowl: Sunil Narine vs Maheesh Theekshana gap 0.0085, top-10 share 28% vs 26% -> order kept"
+RK-08,Reproducible: same data + config -> same ratings,PASS,re-ran ratings in-process (scores identical); bootstrap and tie-break use a fixed seed
+ADV-A,Leave-one-season-out (bat): other seasons predict held-out season,PASS,2022: 0.23 (n=74); 2023: 0.11 (n=79); 2024: 0.33 (n=81); 2025: 0.21 (n=84); 2026: -0.04 (n=54); mean 0.17
+ADV-A,Leave-one-season-out (bowl): other seasons predict held-out season,PASS,2022: 0.07 (n=70); 2023: 0.08 (n=75); 2024: 0.15 (n=87); 2025: 0.23 (n=83); 2026: 0.17 (n=48); mean 0.14
+ADV-B,Bootstrap stability of top 10,INFO,bat: top-10 share 35%-70%; bowl: top-10 share 26%-72%
+ADV-C,Pressure-threshold sensitivity,PASS,rank correlation 0.90-0.94; top-10 overlap 6-8/10
+ADV-D,Cross-competition (bat): IPL vs T20I pressure value,INFO,50 players with 50+ pressure balls in both; Spearman 0.34
+ADV-D,Cross-competition (bowl): IPL vs T20I pressure value,INFO,52 players with 50+ pressure balls in both; Spearman 0.07
+ADV-E,Baseline validation (bat): picks beat context under pressure,PASS,all 10 above context average; 8/10 also at or above their own normal level
+ADV-E,Baseline validation (bowl): picks beat context under pressure,PASS,all 10 above context average; 9/10 also at or above their own normal level

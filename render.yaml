@@ -1,0 +1,13 @@
+# Render blueprint for the Halla BOL dashboard (private, password protected).
+services:
+  - type: web
+    name: halla-bol
+    runtime: python
+    plan: starter            # always on; "free" works too but sleeps after 15 min idle
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: HB_PASSWORD     # set the value in the Render dashboard; never commit it
+        sync: false

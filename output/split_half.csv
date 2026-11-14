@@ -1,0 +1,11 @@
+,role,players,spearman,p_value
+p_rv100,bat,86,0.196,0.0709
+n_rv100,bat,86,0.124,0.2564
+delta,bat,86,-0.077,0.4812
+consistency,bat,86,0.118,0.2776
+score,bat,86,0.166,0.1264
+p_rv100,bowl,89,0.328,0.0017
+n_rv100,bowl,89,0.282,0.0074
+delta,bowl,89,0.263,0.0127
+consistency,bowl,89,0.139,0.1931
+score,bowl,89,0.231,0.0297

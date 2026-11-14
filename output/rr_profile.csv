@@ -1,0 +1,9 @@
+role,area,key,rr_value_per100,ipl_avg,rr_rank_of_10,need
+Batting,powerplay (overs 1-6),PP,40.1,11.5,1,False
+Batting,middle overs (7-15),MID,-10.9,-2.2,8,True
+Batting,death overs (16-20),DEATH,-18.7,-0.6,10,True
+Bowling,powerplay (overs 1-6),PP,-12.9,-12.6,6,True
+Bowling,middle overs (7-15),MID,13.6,1.3,2,False
+Bowling,death overs (16-20),DEATH,4.5,0.6,4,False
+Bowling,pace,Pace,-4.4,-8.4,4,False
+Bowling,spin,Spin,16.5,4.1,2,False
