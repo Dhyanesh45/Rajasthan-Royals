@@ -1051,6 +1051,35 @@ function briefCards() {
       <ul>${pts.filter(Boolean).map((x) => `<li>${x}</li>`).join("")}</ul>
       ${tab === 7 ? `<a class="mb-go" href="#m-checks">See the checks</a>` : `<button type="button" class="mb-go" data-goto="${tab}">See ${esc(tabName)}</button>`}</article>`).join("")}</div>`;
 }
+/* Models and data checks used, stated plainly (values from the pipeline settings and outputs) */
+function modelsHTML() {
+  const tr = D.test_results || [], dq = tr.filter((x) => x.id.startsWith("DQ")), dqPass = dq.filter((x) => x.status === "PASS").length;
+  const pr = tr.filter((x) => x.id.startsWith("PR")), prPass = pr.filter((x) => x.status === "PASS").length;
+  const models = [
+    ["Win-probability model", "Machine learning: gradient-boosted decision trees (scikit-learn <code>HistGradientBoostingClassifier</code>), one model per innings",
+     "Features: score or runs needed, balls left, wickets in hand, required run rate, IPL or T20I, season. Monotonic constraints keep it cricket-logical (more wickets in hand never lowers the win chance). 300 trees, depth 4."],
+    ["Validation and calibration", "5-fold cross-validation grouped by match, then Platt scaling (logistic regression)",
+     "Every match is predicted by a model that never saw it. Accuracy (Brier score, lower is better): 0.131 in chases, 0.224 batting first; 0.25 would be a coin flip."],
+    ["Leverage (pressure)", "Expected win-probability swing of each ball, from the model above",
+     "Each possible outcome (dot, 1, 2, 3, 4, 6, wicket) is weighted by how often it happens in that phase. Top 25% of legal balls = pressure balls."],
+    ["Run expectancy", "Non-linear curve fit (SciPy <code>curve_fit</code>), Duckworth-Lewis-style resource curve",
+     "Expected runs still to come for any balls-left and wickets-down state, scaled for each competition and season. Gives each ball's run value."],
+    ["Fair ratings", "Empirical-Bayes shrinkage and an opposition-strength model (alternating shrunk averages, similar to ridge regression)",
+     "Small samples are pulled toward average by an amount estimated from the data; value is adjusted for the strength of the opposing side."],
+    ["Uncertainty", "Bootstrap (1,000 resamples of matches), split-half and sensitivity tests",
+     "Confidence range and top-10 share for every player; early-vs-late seasons; different pressure cut-offs and weights."]];
+  const checks = [
+    ["Data quality", `${dqPass} of ${dq.length} checks pass`, "No duplicate balls; every player and match ID valid; no missing key fields; at most 6 legal balls an over; wides and no-balls not counted as legal; byes and leg-byes not charged to the bowler; batters in the playing XI and squad lists; super overs excluded; 2022 onwards only."],
+    ["Score rebuild", "391 of 393 results match", "Scores rebuilt ball by ball reproduce the official winning margins (the 2 differences are recording quirks in the source)."],
+    ["Outlier detection", "|z| > 3 screen, 0 left", "Extreme pressure records are flagged and investigated. Investigating the top of the list found a bowler leading on 72 balls against associate and A-team sides; that led to rating only IPL and T20Is between the 10 established nations. No player is beyond 3 standard deviations after it."],
+    ["Pressure scenario tests", `${prPass} of ${pr.length} pass`, "Known match situations (tight chases, late defences, comfortable chases, early overs) are checked to land on the right side of the pressure line. One known limitation: early collapses batting first."],
+    ["Match context", "Rules applied", "Rain-revised targets and shortened innings respected; no-results and super overs excluded."]];
+  return `<div class="m-models"><h4 class="mm-h">Models used</h4><table class="mm-t"><thead><tr><th>Step</th><th>Model or method</th><th>What it does</th></tr></thead><tbody>${
+    models.map(([a, b, c]) => `<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td></tr>`).join("")}</tbody></table>
+    <h4 class="mm-h">Data checks and detection</h4><table class="mm-t"><thead><tr><th>Check</th><th>Result</th><th>What it does</th></tr></thead><tbody>${
+    checks.map(([a, b, c]) => `<tr><td><b>${a}</b></td><td class="mm-r">${b}</td><td>${c}</td></tr>`).join("")}</tbody></table>
+    <p class="note">No deep learning, no external data and no reputation inputs: every model is trained and tested on the supplied data pack only. Code: Python with pandas, scikit-learn and SciPy.</p></div>`;
+}
 function renderMethod() {
   const el = $("p7"), m = D.meta, off = m.official, q = m.pressure_q, tr = D.test_results || [], sh = D.split_half || [];
   S.checkFilter = S.checkFilter || "All";
@@ -1087,7 +1116,7 @@ function renderMethod() {
       return `<div class="stab-bar"><span>${lab}</span><i><b style="width:${Math.min(100, v * 200).toFixed(0)}%"></b></i><em>${f(r.spearman, 2)}</em><small>${r.p_value < 0.05 ? "clear signal" : "weak signal"}</small></div>`; };
     return `<div class="stab-row hue${Object.keys(measure).indexOf(k)}"><h5>${measure[k]}</h5>${bar(row("bat"), "Batters")}${bar(row("bowl"), "Bowlers")}</div>`;
   }).join("");
-  const nav = [["m-brief", "The brief, answered"], ["m-how", "How it works"], ["m-set", "Settings"], ["m-checks", "Checks"], ["m-stab", "Does it last?"]].concat(D.photo_credits && D.photo_credits.length ? [["m-credits", "Photo credits"]] : []);
+  const nav = [["m-brief", "The brief, answered"], ["m-models", "Models and data checks"], ["m-how", "How it works"], ["m-set", "Settings"], ["m-checks", "Checks"], ["m-stab", "Does it last?"]].concat(D.photo_credits && D.photo_credits.length ? [["m-credits", "Photo credits"]] : []);
   const total = tr.length || 1;
   el.innerHTML = `<header class="m-head"><p class="kicker"><span class="kno">Method</span>How Halla BOL rates players</p>
       <h2>How the ratings work</h2>
@@ -1096,20 +1125,23 @@ function renderMethod() {
     <section class="m-sec" id="m-brief"><h3>1. The brief, answered</h3>
       <p class="m-lead">What the SupeRR Selector Round 1 brief asks the methodology to cover, and how Halla BOL covers each point. The PDF report follows the same order.</p>
       ${briefCards()}</section>
-    <section class="m-sec" id="m-how"><h3>2. How it works</h3>
+    <section class="m-sec" id="m-models"><h3>2. Models and data checks</h3>
+      <p class="m-lead">Which machine-learning and statistical models are used at each step, and how the data was checked before any rating.</p>
+      ${modelsHTML()}</section>
+    <section class="m-sec" id="m-how"><h3>3. How it works</h3>
       <ol class="m-steps">${steps.map(([t, d], i) => `<li class="hue${i}"><span class="m-num">${i + 1}</span><h4>${t}</h4><p>${d}</p></li>`).join("")}</ol></section>
-    <section class="m-sec" id="m-set"><h3>3. Submitted settings</h3><p class="m-lead">Change any of these in the sidebar; the badge at the top shows when you're away from the submitted version.</p>
+    <section class="m-sec" id="m-set"><h3>4. Submitted settings</h3><p class="m-lead">Change any of these in the sidebar; the badge at the top shows when you're away from the submitted version.</p>
       <dl class="m-settings">${settings.map(([k, v, sub], i) => `<div class="hue${i}"><dt>${k}</dt><dd>${v}</dd><small>${sub}</small></div>`).join("")}</dl></section>
-    <section class="m-sec" id="m-checks"><h3>4. Automated checks</h3>
+    <section class="m-sec" id="m-checks"><h3>5. Automated checks</h3>
       <div class="m-check-sum"><div class="cbar" role="img" aria-label="${Object.entries(counts).map(([k, v]) => `${v} ${(CHECK_STATUS[k] || [k])[0]}`).join(", ")}">
           ${["PASS", "INFO", "LIMITATION", "WARN", "FAIL"].filter((k) => counts[k]).map((k) => `<i class="${(CHECK_STATUS[k] || [0, "info"])[1]}" style="width:${(100 * counts[k] / total).toFixed(1)}%"></i>`).join("")}</div>
         <div class="cfilter" role="radiogroup" aria-label="Show checks">${["All", ...Object.keys(counts)].map((k) =>
           `<button type="button" role="radio" aria-checked="${S.checkFilter === k}" data-cf="${k}">${k === "All" ? "All" : (CHECK_STATUS[k] || [k])[0]} <span>${k === "All" ? tr.length : counts[k]}</span></button>`).join("")}</div></div>
       <div class="cgroups">${checkGroups}</div></section>
-    <section class="m-sec" id="m-stab"><h3>5. Does pressure performance last?</h3>
+    <section class="m-sec" id="m-stab"><h3>6. Does pressure performance last?</h3>
       <p class="m-lead">We rated players on 2022-2024 only and again on 2025-2026 only. The score shows how well the early rating predicts the later one: 1 is perfectly, 0 is not at all. In sport, anything above 0.2 is a real, lasting signal.</p>
       <div class="stab">${stab}</div></section>
-    ${D.photo_credits && D.photo_credits.length ? `<section class="m-sec" id="m-credits"><h3>6. Photo credits</h3>${photoCredits()}</section>` : ""}`;
+    ${D.photo_credits && D.photo_credits.length ? `<section class="m-sec" id="m-credits"><h3>7. Photo credits</h3>${photoCredits()}</section>` : ""}`;
   el.querySelectorAll("[data-cf]").forEach((b) => b.addEventListener("click", () => { S.checkFilter = b.dataset.cf; renderTab(); }));
   el.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => { S.tab = Number(b.dataset.goto); renderTab(true); $("tabs").scrollIntoView({ block: "start" }); }));
   el.querySelectorAll('a.mb-go[href^="#"]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); $(a.getAttribute("href").slice(1))?.scrollIntoView({ block: "start" }); }));

@@ -790,3 +790,15 @@ select.dd option:focus-visible { background: var(--blue-soft); color: var(--blue
 .mb-card:nth-child(7) { grid-column: 1 / -1; }
 @media (max-width: 900px) { .m-brief { grid-template-columns: minmax(0, 1fr); } .mb-card:nth-child(7) { grid-column: auto; } }
 
+
+/* Methodology: models and data checks tables */
+.m-models .mm-h { margin: 6px 0 10px; }
+.m-models .mm-h + .mm-t { margin-bottom: 22px; }
+.mm-t { width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.mm-t th { text-align: left; padding: 9px 12px; }
+.mm-t td { padding: 10px 12px; vertical-align: top; line-height: 1.5; color: var(--ink-soft); }
+.mm-t td:first-child { width: 18%; color: var(--ink); }
+.mm-t td:nth-child(2) { width: 32%; }
+.mm-t td.mm-r { color: var(--ok); font-weight: 600; }
+.mm-t code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); }
+@media (max-width: 700px) { .mm-t thead { display: none; } .mm-t tr, .mm-t td { display: block; width: auto !important; } .mm-t td { padding: 4px 12px; } .mm-t tr { padding: 8px 0; border-bottom: 1px solid var(--line); } }
