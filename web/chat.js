@@ -10,8 +10,8 @@
   "use strict";
 
   const ROLE_WORDS = {
-    bat: ["batter", "batters", "batsman", "batsmen", "batting"],
-    bowl: ["bowler", "bowlers", "bowling"],
+    bat: ["batter", "batters", "batsman", "batsmen", "batting", "finisher", "opener", "strike rate"],
+    bowl: ["bowler", "bowlers", "bowling", "economy", "wickets?", "spinner", "spinners", "pacer", "pacers", "seamer"],
   };
   const PHASES = [["powerplay", "Powerplay"], ["power play", "Powerplay"], ["middle", "Middle"], ["death", "Death"]];
   const STOP = new Set(["the", "a", "an", "is", "are", "of", "in", "and", "vs", "versus", "who", "what", "how", "many",
@@ -294,7 +294,7 @@
   const place = (k) => `${k}${k === 1 ? "st" : k === 2 ? "nd" : k === 3 ? "rd" : "th"} of 10`;
   const area = (r) => (["PP", "MID", "DEATH"].includes(r.key)
     ? `${r.role.toLowerCase()} in the ${r.area}` : `${r.role.toLowerCase()}: ${r.area}`);
-  const verdict = (r) => (r.need ? "weakness (auction need)" : "strength");
+  const verdict = (r) => (r.need ? "weakness" : "strength");
 
   function rrAnswer(q, ctx) {
     const p = ctx.rr_profile;
@@ -322,7 +322,7 @@
         + "(IPL 2025-2026 under pressure; 1st of 10 is the best team.)").join("\n");
     }
     const strong = p.filter((r) => !r.need), weak = p.filter((r) => r.need);
-    return "RR under pressure, IPL 2025-2026 (1st of 10 = best team):\n\n**Weaknesses (auction needs)**\n"
+    return "RR under pressure, IPL 2025-2026 (1st of 10 = best team):\n\n**Weaknesses**\n"
       + weak.map((r) => `- ${capitalize(area(r))}: ${place(r.rr_rank_of_10)}`).join("\n")
       + "\n\n**Strengths**\n" + strong.map((r) => `- ${capitalize(area(r))}: ${place(r.rr_rank_of_10)}`).join("\n");
   }
@@ -381,7 +381,11 @@
         return `${t.length} automated checks: ` + valueCounts(t.map((x) => x.status)).map(({ k, c }) => `${c} ${k}`).join(", ") + ".";
       }
     }
-    if (search("\\brr\\b|rajasthan|royals|our (team|side|squad)", q) && ctx.rr_profile !== null && ctx.rr_profile !== undefined) {
+    // "RR's most consistent batter" asks for a PLAYER inside RR, not the team profile: answered by the list logic below
+    const rrTeam = search("\\brr\\b|rr's|rajasthan|royals|our (team|side|squad)", q);
+    const rrPlayer = rrTeam && search("\\b(most|best|top|who)\\b.*\\b(batter|bowler|batsman|player|spinner|pacer)s?\\b", q)
+      && !search("fix|fill|solve|target|buy|sign|pick|weak|struggl|strong", q);
+    if (!rrPlayer && search("\\brr\\b|rajasthan|royals|our (team|side|squad)", q) && ctx.rr_profile !== null && ctx.rr_profile !== undefined) {
       const rr = rrAnswer(q, ctx);
       if (rr) return rr;
     }
@@ -394,7 +398,7 @@
     const found = findPlayers(q, [...new Set(namesAll)]);
 
     // ---- player questions
-    if (found.length) {
+    if (found.length && !rrPlayer) {
       const locate = (name) => {
         for (const r of [role].concat(["bat", "bowl"].filter((x) => x !== role))) {
           const [pl, wh] = rankingFor(ctx, r);
@@ -435,6 +439,7 @@
     // ---- list questions (top N, filtered)
     let d = pool.slice();
     const labels = [];
+    if (rrPlayer) { d = d.filter((x) => x.ipl_2026_team === "Rajasthan Royals"); labels.push("at RR"); }
     if (search("\\boverseas|foreign\\b", q)) {
       d = d.filter((x) => x.overseas === "Yes"); labels.push("overseas");
     } else if (search("\\bindian|india\\b", q) && !search("from india", q)) {
@@ -459,9 +464,31 @@
         break;
       }
     }
-    if (search("\\btop|best|number one|no\\.? ?1|first|leader|rank|who", q) || labels.length) {
-      const n = search("number one|no\\.? ?1|\\bthe (top|best) (batter|bowler)\\b|who is (the )?(top|best|first)", q) ? 1 : topN(q);
-      const head = `Top ${n} ${roleLabel.toLowerCase()}` + (labels.length ? " " + labels.join(" ") : "") + ` (${where}):`;
+    // what "best" means: a specific measure if the question names one, otherwise the overall pressure rating
+    const bat = role === "bat";
+    const METRICS = [
+      ["\\beconom", !bat ? { key: "pressure_rate", asc: true, label: "economy under pressure", fmt: (x) => pyFixed(x.pressure_rate, 2) + ` (normal ${pyFixed(x.normal_rate, 2)})` } : null],
+      ["strike ?rate|\\bsr\\b|fastest|hitter", bat ? { key: "pressure_rate", asc: false, label: "strike rate under pressure", fmt: (x) => pyFixed(x.pressure_rate, 1) + ` (normal ${pyFixed(x.normal_rate, 1)})` } : null],
+      ["wicket", !bat ? { key: "pw", asc: false, label: "wickets under pressure", fmt: (x) => `${int(x.pw)} in ${int(x.pn)} pressure balls` } : null],
+      ["consisten|reliab", { key: "consistency", asc: false, label: "consistency", fmt: (x) => `above par in ${pct0(x.consistency)} of pressure matches` }],
+      ["impact|pressure value|runs added", { key: "p_rv100", asc: false, label: "pressure value", fmt: (x) => `${pyFixed(x.p_rv100, 1, true)} per 100 pressure balls` }]];
+    let metric = null;
+    for (const [re, m] of METRICS) if (m && search(re, q)) { metric = m; break; }
+    if (metric) d = d.slice().sort((a, b) => (metric.asc ? a[metric.key] - b[metric.key] : b[metric.key] - a[metric.key]));
+    const asksList = search("\\btop\\s*\\d|\\b(batters|bowlers|batsmen|players|spinners|pacers|list|all|ranking|rankings)\\b", q);
+    const asksBest = search("\\b(best|top|number one|no\\.? ?1|first|greatest|leader|most|highest|lowest|tightest|cheapest)\\b", q);
+    if (asksBest && !asksList && d.length) {          // one player: answer with that player, not a list
+      const r = d[0], what = metric ? metric.label : "pressure rating";
+      const quals = labels.map((l) => l.replace(/^best in the /, "in the "));
+      const lead = `The best ${bat ? "batter" : "bowler"}${quals.length ? " " + quals.join(" ") : ""} by **${what}** is **${r.name}**`
+        + (metric ? `: ${metric.fmt(r)}.` : `, rated ${f2(r.score)}.`);
+      const next = d.slice(1, 3).map((x) => `${x.name}${metric ? ` (${metric.fmt(x).split(" (")[0]})` : ` (${f2(x.score)})`}`).join(", ");
+      return lead + "\n\n" + profile(r, role, where) + (next ? `\n\nNext best: ${next}.` : "");
+    }
+    if (search("\\btop|best|number one|no\\.? ?1|first|leader|rank|who", q) || labels.length || metric) {
+      const n = topN(q);
+      const head = `Top ${n} ${roleLabel.toLowerCase()}` + (labels.length ? " " + labels.join(" ") : "") + (metric ? ` by ${metric.label}` : "") + ` (${where}):`;
+      if (metric) return head + "\n" + d.slice(0, n).map((r, i) => `${i + 1}. **${r.name}** · ${str(r.country)} · ${metric.fmt(r)}`).join("\n");
       return head + "\n" + fmtRankList(d, n, roleLabel);
     }
     return UNMATCHED + "\n\n" + HELP;

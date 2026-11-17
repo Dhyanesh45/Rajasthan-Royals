@@ -7,13 +7,21 @@
 <meta name="description" content="Halla BOL: pressure ratings for batters and bowlers, IPL and T20I 2022-2026, for Rajasthan Royals' SupeRR Selector.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="rr_logo.png">
+<script>/* theme before first paint: saved choice, else the device setting */
+(function () { var t = null; try { t = localStorage.getItem("hb_theme"); } catch (e) {}
+  if (t !== "dark" && t !== "light") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", t); })();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261116s">
+<link rel="stylesheet" href="design.css?v=20261117k">
+<link rel="stylesheet" href="theme.css?v=20261118o">
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" defer></script>
-<script src="chat.js" defer></script>
-<script src="app.js" defer></script>
+<script src="i18n.js?v=20261117a" defer></script>
+<script src="chat.js?v=20261118b" defer></script>
+<script src="motion.js?v=20261116s" defer></script>
+<script src="app.js?v=20261118z" defer></script>
 </head>
 <body>
 <div class="loader" id="loader" role="status" aria-live="polite" aria-label="Loading pressure ratings">
@@ -22,9 +30,20 @@
 </div>
 
 <aside class="side" id="side" aria-label="Settings">
-  <button type="button" class="side-close" id="side_close" aria-label="Hide settings panel" title="Hide settings panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+  <div class="side-scroll">
   <div class="brand"><img src="rr_logo.png" alt="Rajasthan Royals">
     <div><div class="hb-word">Halla <b>BOL</b></div><div class="hb-tag">Cricket Analytics &amp; Pressure Ratings</div></div></div>
+    <nav class="rail" aria-label="Panel shortcuts">
+    <button type="button" class="rail-btn" data-rail="Batters" data-tip="Rank batters" aria-label="Rank batters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 4 6 6-9.5 9.5a2.1 2.1 0 0 1-3-3L17 7"/><path d="M6.5 17.5 3 21"/></svg></button>
+    <button type="button" class="rail-btn" data-rail="Bowlers" data-tip="Rank bowlers" aria-label="Rank bowlers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 4.5c2 2.2 2 12.8 0 15M16 4.5c-2 2.2-2 12.8 0 15"/></svg></button>
+    <hr>
+    <button type="button" class="rail-btn" data-open="0" data-tip="Rating weights" aria-label="Rating weights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+    <button type="button" class="rail-btn" data-open="1" data-tip="Eligibility" aria-label="Eligibility"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg></button>
+    <button type="button" class="rail-btn" data-open="2" data-tip="More filters" aria-label="More filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button>
+    <button type="button" class="rail-btn" data-open="3" data-tip="Display" aria-label="Display"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+    <hr>
+    <button type="button" class="rail-btn" data-rail-reset data-tip="Reset to submitted settings" aria-label="Reset to submitted settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+  </nav>
   <div class="forrr">For <b>Rajasthan Royals</b> · SupeRR Selector S2</div>
   <div class="side-label">Rankings for</div>
   <div class="seg" role="radiogroup" aria-label="Rankings for">
@@ -62,11 +81,35 @@
     <div class="srow"><span>Players in Chart</span><b id="top_n_v"></b></div>
     <input type="range" id="top_n" min="5" max="50" aria-label="Players in chart">
   </details>
+  </div>
+  <div class="side-foot">
+    <button type="button" class="side-toggle" id="side_close" aria-controls="side" aria-expanded="true" aria-label="Collapse panel" title="Collapse panel">
+      <svg class="ic-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m16 10-2 2 2 2"/></svg>
+      <svg class="ic-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m14 10 2 2-2 2"/></svg>
+      <span>Collapse</span></button>
+  </div>
 </aside>
 <div class="scrim" id="scrim"></div>
 
 <main class="main"><div class="wrap">
-  <button type="button" class="menu-btn" id="menu" aria-controls="side" aria-expanded="true" title="Show settings panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg><span>Settings</span></button>
+  <div class="topbar">
+    <button type="button" class="menu-btn" id="menu" aria-controls="side" aria-expanded="true" title="Show filters and weights"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m14 10 2 2-2 2"/></svg><span>Filters &amp; weights</span></button>
+    <div class="crumb"><img src="rr_logo.png" alt="Rajasthan Royals logo"><span>Halla <span class="bol">BOL</span></span><span class="sep">|</span><span class="rr">Rajasthan Royals</span></div>
+    <div class="exp" id="exp">
+      <button type="button" class="exp-btn" id="exp_btn" aria-haspopup="menu" aria-expanded="false" aria-controls="exp_menu"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span id="exp_label">Export</span><svg class="exp-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="exp-menu" id="exp_menu" role="menu" aria-labelledby="exp_btn" hidden>
+        <button type="button" role="menuitem" id="exp_pdf"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 15h6"/></svg><span><b>PDF</b><small>This view, ready to print or save</small></span></button>
+        <button type="button" role="menuitem" id="exp_xlsx"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span><b>Excel</b><small>Batter and bowler rankings</small></span></button>
+      </div></div>
+    <button type="button" class="int-btn" id="internal_btn" aria-pressed="false" aria-label="RR Internal" title="Internal: development notes for the current RR squad">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <span>RR Internal</span></button>
+    <div class="lang" id="lang" role="radiogroup" aria-label="Language">
+      <button type="button" role="radio" aria-checked="true" data-lang="en" lang="en">EN</button>
+      <button type="button" role="radio" aria-checked="false" data-lang="hi" lang="hi">हिन्दी</button></div>
+    <div class="theme-row"><span id="theme_lbl" aria-hidden="true">Light mode</span>
+      <button type="button" class="switch" id="theme" role="switch" aria-checked="false" aria-label="Dark mode"><i></i></button></div>
+  </div>
   <header class="head" id="head"></header>
   <div class="filterbar">
     <input class="search" id="search" type="search" aria-label="Search player" placeholder="Search player, or tap the mic and say a name" autocomplete="off">
@@ -77,14 +120,24 @@
     <select class="dd" id="competition" aria-label="Competition">
       <option value="All">All competitions</option><option value="IPL">Domestic (IPL)</option><option value="T20I">International (T20I)</option>
     </select>
+    <select class="dd" id="hand" aria-label="Batting hand"></select>
+    <select class="dd" id="btype" aria-label="Batter type">
+      <option value="All">All batters</option><option value="Wicket-keeper">Wicket-keepers</option><option value="Pure batter">Pure batters</option></select>
+  </div>
+  <div class="kpi-bar">
+    <span class="kpi-bar-label" id="kpi_label">Key numbers</span>
+    <button type="button" class="kpi-toggle" id="kpi_toggle" aria-expanded="true" aria-controls="kpis" aria-describedby="kpi_label">
+      <span>Hide</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
   </div>
   <section class="kpis" id="kpis" aria-label="Key numbers"></section>
 
+  <div class="sheet">
   <nav class="tabs" role="tablist" id="tabs">
-    <button role="tab" data-tab="0">Rankings</button><button role="tab" data-tab="1">How Sure Are We?</button>
-    <button role="tab" data-tab="2">Pressure vs Normal</button><button role="tab" data-tab="3">Player Profile</button>
+    <button role="tab" data-tab="0">Rankings</button><button role="tab" data-tab="3">Player Profile</button>
+    <button role="tab" data-tab="7">Methodology and Tests</button>
+    <button role="tab" data-tab="1">How Sure Are We?</button><button role="tab" data-tab="2">Pressure vs Normal</button>
     <button role="tab" data-tab="4">Where Pressure Lives</button><button role="tab" data-tab="5">RR Squad Lens</button>
-    <button role="tab" data-tab="6">RR Auction Board</button><button role="tab" data-tab="7">Method &amp; Tests</button>
+    <button role="tab" data-tab="6">RR Auction Board</button>
   </nav>
   <section class="panel" role="tabpanel" id="p0"></section>
   <section class="panel" role="tabpanel" id="p1" hidden></section>
@@ -94,21 +147,29 @@
   <section class="panel" role="tabpanel" id="p5" hidden></section>
   <section class="panel" role="tabpanel" id="p6" hidden></section>
   <section class="panel" role="tabpanel" id="p7" hidden></section>
+  <section class="panel" role="tabpanel" id="p8" hidden></section>
+  </div>
 </div></main>
 
 <button type="button" class="chat-btn" id="chat_btn" aria-expanded="false" aria-controls="chat" title="Ask Halla BOL about players, ratings and RR">
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><path d="M9 13v1M15 13v1M2 13v3M22 13v3"/></svg>
-  Chat
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+  <span>Halla BOL</span>
 </button>
-<div class="chat" id="chat" role="dialog" aria-label="Ask Halla BOL" hidden>
-  <div class="chat-head"><b>Ask Halla BOL</b><span>Assistant · answers from this dashboard's data</span></div>
+<div class="chat" id="chat" role="dialog" aria-label="Halla BOL assistant" hidden>
+  <header class="chat-head">
+    <span class="chat-av" aria-hidden="true">HB</span>
+    <div class="chat-title"><b>Halla BOL</b><span class="chat-status"><i></i>Cricket intelligence</span></div>
+    <button type="button" class="chat-icon" id="chat_clear" hidden title="Clear chat" aria-label="Clear chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <button type="button" class="chat-icon" id="chat_close" title="Close" aria-label="Close chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
   <div class="chat-msgs" id="chat_msgs" aria-live="polite"></div>
-  <div class="chat-quick"><button type="button" class="btn" data-q="top5">Top 5</button>
-    <button type="button" class="btn" data-q="What is a pressure ball?" title="What counts as a pressure ball">Pressure?</button>
-    <button type="button" class="btn" data-q="Where are RR weak?">RR gaps</button></div>
-  <form class="chat-form" id="chat_form"><input id="chat_q" aria-label="Ask a question" placeholder="e.g. Where does Hazlewood rank?" autocomplete="off">
-    <button type="submit" class="btn primary">Ask</button></form>
-  <button type="button" class="chat-clear" id="chat_clear" hidden>Clear chat</button>
+  <div class="chat-quick" aria-label="Suggested questions">
+    <button type="button" class="chip-q" data-q="top5">Top 5</button>
+    <button type="button" class="chip-q" data-q="What is a pressure ball?">What is pressure?</button>
+    <button type="button" class="chip-q" data-q="Where are RR weak?">Where are RR weak?</button></div>
+  <form class="chat-form" id="chat_form"><input id="chat_q" aria-label="Ask a question" placeholder="Ask about players, performances or rankings..." autocomplete="off">
+    <button type="button" class="chat-mic" id="chat_mic" aria-label="Ask by voice" title="Ask by voice"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg></button>
+    <button type="submit" class="chat-send" aria-label="Send question"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
 </div>
 </body>
 </html>

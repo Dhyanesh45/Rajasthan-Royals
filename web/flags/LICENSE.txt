@@ -1,0 +1,2 @@
+Country flags: flag-icons by Panayiotis Lipiridis, MIT License (https://github.com/lipis/flag-icons).
+wi.svg (West Indies, which has no national flag) is a plain maroon/gold marker drawn for this site.

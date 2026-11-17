@@ -1,7 +1,8 @@
 """IPL 2027 retention records: kept apart from the performance data and linked by player ID.
 
-Retention status is display metadata only. It is never read by the rating pipeline (s01-s09), so it cannot change any
-pressure score or the submitted rankings. The dashboard reads data/retention_ipl2027.csv to filter the players it shows.
+Retention status is display metadata only. It is never read by the rating steps (s01-s04), so it cannot change any
+pressure score or the submitted rankings. No pipeline script (src/s*.py) reads it; only the dashboards read
+data/retention_ipl2027.csv and data/trades_ipl2027.csv (IPL 2027 trades).
 
 Commands (run from the project folder):
   .venv/bin/python src/retention.py seed                      add every rated player as "Pending / Unknown" (keeps edits)
@@ -17,6 +18,8 @@ import argparse
 import difflib
 import sys
 from datetime import date
+
+import config as C
 from pathlib import Path
 
 import pandas as pd
@@ -29,7 +32,7 @@ RETAINED, RELEASED, PENDING = "Retained", "Not Retained / Released", "Pending / 
 STATUSES = [RETAINED, RELEASED, PENDING]
 FIELDS = ["player_id", "player_name", "ipl_team", "retention_status", "retention_season", "verification_source",
           "last_updated"]
-SEASON = 2027
+SEASON = C.RETENTION_SEASON
 _WORDS = {"retained": RETAINED, "retain": RETAINED, "released": RELEASED, "release": RELEASED,
           "not retained": RELEASED, "not retained / released": RELEASED, "pending": PENDING, "unknown": PENDING,
           "pending / unknown": PENDING, "": PENDING}

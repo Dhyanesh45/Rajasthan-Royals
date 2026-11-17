@@ -5,6 +5,7 @@ Data comes from output/dashboard/ (built by src/s09_dashboard_data.py, part of r
 Presentation lives in dashboard_ui.py; this file holds data loading, the live rating and the page layout.
 """
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -66,6 +67,10 @@ def load():
         f = OUT / f"{name}.csv"
         if f.exists():
             extra[name] = pd.read_csv(f, keep_default_na=False) if name == "test_results" else pd.read_csv(f)
+    for r in ("bat", "bowl"):     # bootstrap rank ranges (1,000 resamples), same file the web build uses
+        f = OUT / f"reliability_{r}.csv"
+        if f.exists():
+            extra[f"reliability_{r}"] = pd.read_csv(f)[["pid", "rank_median", "rank_lo", "rank_hi", "top10_share", "top20_share"]]
     return players, seasons, grid, meta, extra
 
 
@@ -110,7 +115,7 @@ DEFAULTS = {"w_p": int(OFF["W_PRESSURE"] * 100), "w_d": int(OFF["W_DELTA"] * 100
 for k, v in DEFAULTS.items():
     st.session_state.setdefault(k, v)
 FILTER_DEFAULTS = {"seasons_sel": "All", "competition": "All"}          # change the ratings -> "Custom settings"
-VIEW_FILTERS = {"ptype_sel": "All", "hand_sel": "All", "pace_sel": "All", "phase_sel": "All", "ret_sel": "All", "search_q": ""}   # countries: one checkbox each (cty_<name>)
+VIEW_FILTERS = {"ptype_sel": "All", "hand_sel": "All", "arm_sel": "All", "btype_sel": "All", "pace_sel": "All", "phase_sel": "All", "ret_sel": "All", "search_q": ""}   # countries: one checkbox each (cty_<name>)
 for _k, _v in VIEW_FILTERS.items():
     st.session_state.setdefault(_k, _v)
 for k, v in {"min_ipl": 0, "top_n": 10, "view": "Chart", **FILTER_DEFAULTS}.items():
@@ -231,7 +236,7 @@ def rerate(P, M, seasons, comp, sh, prior, role):
     m = M[M.season.between(lo, hi)]
     if comp != "All":
         m = m[m.competition == comp]
-    a = m.groupby("pid")[["pn", "pv", "nn", "nv", "pr", "nr", "pw", "pwpa", "ipl_n", "pq", "pwin"]].sum()
+    a = m.groupby("pid")[["pn", "pv", "nn", "nv", "pr", "nr", "pw", "pwpa", "ipl_n", "pl", "nl", "pq", "pwin"]].sum()
     a["matches"] = m.groupby("pid").size()
     a["last_season"] = m.groupby("pid").season.max()
     a = a[(a.pn > 0) & (a.nn > 0)]
@@ -243,8 +248,10 @@ def rerate(P, M, seasons, comp, sh, prior, role):
     q["consistency"] = (a.pwin + sh["league"] * prior) / (a.pq + prior)
     q["pressure_wpa100"] = 100 * a.pwpa / a.pn
     q["ipl_share"] = a.ipl_n / q.balls
-    k = 100 if role == "bat" else 6
-    q["pressure_rate"], q["normal_rate"] = k * a.pr / a.pn, k * a.nr / a.nn
+    if role == "bat":
+        q["pressure_rate"], q["normal_rate"] = 100 * a.pr / a.pn, 100 * a.nr / a.nn
+    else:                                   # economy = runs charged per 6 legal balls (wides/no-balls are not legal balls)
+        q["pressure_rate"], q["normal_rate"] = 6 * a.pr / a.pl, 6 * a.nr / a.nl
     q["matches"], q["last_season"] = a.matches, a.last_season
     keep = [c for c in P.columns if c not in q.columns]
     return P[keep].join(q, how="inner")
@@ -271,6 +278,9 @@ if ss.ptype_sel == "Indian": m &= pool.overseas == "No"
 if ss.ptype_sel == "Overseas": m &= pool.overseas == "Yes"
 if role == "bat" and ss.hand_sel != "All": m &= pool["style"] == ss.hand_sel
 if role == "bowl" and ss.pace_sel != "All": m &= pool.pace_spin == ss.pace_sel
+if role == "bowl" and ss.arm_sel != "All":
+    m &= pool["style"].fillna("").str.contains(ss.arm_sel, case=False, regex=False)
+if role == "bat" and ss.btype_sel != "All": m &= pool.bat_role == ss.btype_sel
 if styles: m &= pool["style"].isin(styles)
 if ss.phase_sel != "All": m &= pool.best_phase == ss.phase_sel
 if ss.ret_sel != "All": m &= pool.retention_status == ss.ret_sel
@@ -279,7 +289,7 @@ search = ss.search_q.strip()
 fuzzy_note = None
 if search:
     hit = pool.name.str.contains(search, case=False, regex=False)
-    if not hit.any():   # voice input often mishears names: fall back to the closest-sounding names
+    if not (hit & m).any():   # voice input often mishears names: fall back to the closest-sounding names
         import difflib
         def _sim(name):
             q = search.lower()
@@ -287,7 +297,7 @@ if search:
                        + [difflib.SequenceMatcher(None, q, t).ratio() for t in name.lower().split()])
         sc = pool.name.map(_sim)
         hit = sc >= 0.72
-        if hit.any():
+        if (hit & m).any():
             fuzzy_note = f'No exact match for "{search}". Showing the closest names.'
     m &= hit
 view = pool[m].copy()
@@ -306,17 +316,29 @@ COLS = {"rank": "Rank", "rank_in_view": "Filtered rank", "name": "Player", "coun
 
 
 def shown(df):
-    """Rows for the chart and leaderboard: numbered by position in the current view, overall rank kept alongside."""
+    """Rows for the chart and leaderboard: every player keeps the overall rank, even when filtered or searched."""
     d = df.copy()
     d["overall_rank"] = d["rank"]
-    if filtered:
-        d["rank"] = d["rank_in_view"]
     return d
+
+
+def list_title(n, label):
+    """'Top N' only when nothing narrows the list; a search or filter never turns someone into No. 1."""
+    one = label if n != 1 else label[:-1]
+    if search:
+        return "Search result" if n == 1 else f"Search results: {n} {one.lower()}"
+    if filtered:
+        return f"{n} {one.lower()} in your filters"
+    return f"Top {n} {one.lower()}"
+
+
+RANK_NOTE = ("Numbers are each player's overall rank among all eligible players." if filtered
+             else "Player rankings based on the selected weights and filters.")
 
 
 def table(df):
     t = df[list(COLS)].rename(columns=COLS)
-    if not filtered:
+    if not filtered or search:          # a search shows the real rank only
         t = t.drop(columns=["Filtered rank"])
     num = lambda f, h=None: st.column_config.NumberColumn(format=f, help=h)
     return st.dataframe(
@@ -349,19 +371,20 @@ with head_slot.container():
 sub_top = set(P.index[P.official_rank <= 10])
 overlap = len(sub_top & set(pool.index[:10]))
 ui.kpis([
-    {"label": "Eligible players", "value": len(pool), "sub": f"{min_p}+ pressure balls · since {since}"},
-    {"label": "Players shown", "value": len(view), "sub": "after your filters" if filtered else "no filters on"},
+    {"label": "Eligible players", "value": len(pool), "sub": f"{min_p}+ pressure balls · since {since}", "tone": "pink", "icon": "users"},
+    {"label": "Players shown", "value": len(view), "sub": "after your filters" if filtered else "no filters on", "tone": "blue", "icon": "eye"},
     {"label": "Same as submitted top 10", "value": overlap, "unit": "/ 10",
      "sub": "matches the report" if overlap == 10 else "differs from the report",
+     "tone": "green" if overlap == 10 else "amber", "icon": "check" if overlap == 10 else "alert",
      "help": "How many players in the current top 10 are also in the submitted top 10"},
-    {"label": "Pressure balls", "value": f"Top {meta['pressure_q']:.0%}", "sub": "biggest swings in win chance",
+    {"label": "Pressure balls", "value": f"Top {meta['pressure_q']:.0%}", "sub": "biggest swings in win chance", "tone": "purple", "icon": "bolt",
      "help": f"A pressure ball is one where the result could swing the most: the top {meta['pressure_q']:.0%} of all balls (leverage {meta['threshold']:.2f} or more)"},
 ])
 
 def rankings_controls():
     """View + separate filters (players, country, phase, team) + bar colour. Always shown, even with no results."""
     with st.container(key="hb_controls"):
-        v1, v2, vh, v3, v4, v5 = st.columns([1.0, 1.0, 1.0, 1.05, 1.0, 1.25], gap="small", vertical_alignment="center")
+        v1, v2, vh, vx, v3, v4, v5 = st.columns([1.0, 1.0, 1.0, 1.0, 1.05, 1.0, 1.25], gap="small", vertical_alignment="center")
         with v1:
             view_mode = st.selectbox("View", ["Chart", "Leaderboard"], key="view", label_visibility="collapsed",
                                      format_func=lambda v: f"{v} view")
@@ -375,6 +398,13 @@ def rankings_controls():
             else:
                 st.selectbox("Pace or Spin", ["All", "Pace", "Spin"], key="pace_sel", label_visibility="collapsed",
                              format_func=lambda o: "Pace and spin" if o == "All" else o)
+        with vx:
+            if role == "bat":
+                st.selectbox("Batter Type", ["All", "Wicket-keeper", "Pure batter"], key="btype_sel", label_visibility="collapsed",
+                             format_func=lambda o: {"All": "All batters", "Wicket-keeper": "Wicket-keepers", "Pure batter": "Pure batters"}[o])
+            else:
+                st.selectbox("Bowling Arm", ["All", "Right-arm", "Left-arm"], key="arm_sel", label_visibility="collapsed",
+                             format_func=lambda o: "Both arms" if o == "All" else o)
         with v3:
             n = len(chosen_countries)
             label = ("All countries" if n in (0, len(COUNTRIES)) else chosen_countries[0] if n == 1
@@ -399,10 +429,12 @@ def rankings_controls():
     return view_mode
 
 
-tabs = st.tabs(["Rankings", "Pressure vs Normal", "Player Profile", "Where Pressure Lives", "RR Squad Lens", "Method & Tests"])
+TAB_NAMES = ["Rankings", "Player Profile", "Methodology and Tests", "How Sure Are We?", "Pressure vs Normal",
+             "Where Pressure Lives", "RR Squad Lens", "RR Auction Board"]          # same order as the web dashboard
+T = dict(zip(TAB_NAMES, st.tabs(TAB_NAMES)))
 
 # ------------------------------------------------------------------ 1. rankings
-with tabs[0]:
+with T["Rankings"]:
     if view.empty:
         ui.section("No players match", "Change a filter above, or lower the eligibility limits in the sidebar.")
         rankings_controls()
@@ -415,7 +447,7 @@ with tabs[0]:
                     "established nations, so players who only appear in associate or A-team matches are not rated.")
     else:
         _n = min(top_n, len(view))
-        ui.section(f"Top {_n} {role_label if _n != 1 else role_label[:-1]}", "Player rankings based on the selected weights and filters.")
+        ui.section(list_title(_n, role_label), RANK_NOTE)
         if fuzzy_note:
             ui.note(fuzzy_note)
         view_mode = rankings_controls()
@@ -438,7 +470,7 @@ with tabs[0]:
                                icon=":material/download:")
 
 # ------------------------------------------------------------------ 2. scatter + matrix
-with tabs[1]:
+with T["Pressure vs Normal"]:
     if view.empty:
         ui.section("No players match", "Loosen a filter or lower the eligibility limits in the sidebar.")
     else:
@@ -474,7 +506,7 @@ with tabs[1]:
         ui.note("Dot size shows the number of pressure balls. Dotted lines mark the median player.")
 
 # ------------------------------------------------------------------ 3. player profile
-with tabs[2]:
+with T["Player Profile"]:
     names = (view if not view.empty else pool).sort_values("rank")
     if names.empty:
         ui.section("No eligible players", "Lower the eligibility limits in the sidebar to see players.")
@@ -515,7 +547,7 @@ with tabs[2]:
                                    line=dict(color=ui.PINK, width=2.5), marker=dict(size=8), customdata=s.pn,
                                    hovertemplate="%{x}: %{y:+.1f} (%{customdata} pressure balls)<extra>Pressure</extra>"))
             f.add_trace(go.Scatter(x=s.season, y=s.normal_value, name="Normal", mode="lines+markers",
-                                   line=dict(color=ui.INK_SOFT, width=1.5, dash="dot"), marker=dict(size=6),
+                                   line=dict(color=ui.BLUE, width=1.5, dash="dot"), marker=dict(size=6),
                                    hovertemplate="%{x}: %{y:+.1f}<extra>Normal</extra>"))
             f.add_hline(y=0, line_color=ui.LINE)
             f.update_xaxes(dtick=1)
@@ -524,7 +556,7 @@ with tabs[2]:
             ui.note(f"Submitted rating {x.official_score:.2f}. In 90% of resampled versions of the data, it falls between {x.score_lo:.2f} and {x.score_hi:.2f}.")
 
 # ------------------------------------------------------------------ 4. pressure explorer
-with tabs[3]:
+with T["Where Pressure Lives"]:
     a, b = st.columns([1, 3], gap="large")
     with a:
         ui.section("Where pressure lives", "Each cell shows one over at one score of wickets lost.")
@@ -550,13 +582,13 @@ with tabs[3]:
         st.dataframe(extra["pressure_validation_stratified"].assign(innings=lambda d: d.innings.map({1: "Setting", 2: "Chasing"}), phase=lambda d: d.phase.map({"PP": "Powerplay", "MID": "Middle overs", "DEATH": "Death overs"})).rename(columns={"innings": "Innings", "phase": "Phase", "sr_normal": "Strike rate (normal)", "sr_press": "Strike rate (pressure)", "dis_normal": "Dismissal % (normal)", "dis_press": "Dismissal % (pressure)", "dot_normal": "Dot % (normal)", "dot_press": "Dot % (pressure)"}), hide_index=True, width="stretch")
 
 # ------------------------------------------------------------------ 5. RR lens
-with tabs[4]:
+with T["RR Squad Lens"]:
     if "rr_profile" in extra:
         ui.section("Where RR win and lose under pressure", "IPL 2025-2026. Runs added per 100 pressure balls, with RR's rank among the 10 teams.")
         pr = extra["rr_profile"].copy()
         pr["label"] = pr.role + " · " + pr.area
         f = go.Figure(go.Bar(x=pr.rr_value_per100, y=pr.label, orientation="h",
-                             marker_color=[ui.PINK if n else ui.FADED for n in pr.need],
+                             marker_color=[ui.PINK if n else ui.MARK for n in pr.need],
                              text=pr.rr_value_per100.map(lambda v: f"{v:+.1f}"), textposition="outside", cliponaxis=False,
                              textfont=dict(color=ui.MUTED, size=11.5),
                              hovertemplate="%{y}: %{x:+.1f} per 100 pressure balls<extra></extra>"))
@@ -602,8 +634,169 @@ with tabs[4]:
             for r in fit.itertuples():
                 st.markdown(f"**{r.rank}. {r.player}**: {r.status}. {r.rr_fit}")
 
+# ------------------------------------------------------------------ How sure are we? (bootstrap uncertainty, as on the web)
+with T["How Sure Are We?"]:
+    rel = extra.get(f"reliability_{role}")
+    sub = players[role][players[role].official_rank.notna()].sort_values("official_rank").head(20)
+    if rel is None or sub.empty:
+        ui.section("No bootstrap results", "Run the pipeline to build the reliability checks.")
+    else:
+        rows = sub.drop(columns=["top10_share"]).merge(rel, on="pid", how="left")
+        rows["rank"] = rows.official_rank.round().astype(int)
+        verdict = lambda s: "Strong case" if s >= 0.6 else "Likely" if s >= 0.4 else "Close call"
+        top, rest = rows.head(10), rows.iloc[10:]
+        strong = int((top.top10_share >= 0.6).sum())
+        close = top[top.top10_share < 0.4]
+        rivals = rest.sort_values("top10_share", ascending=False).head(2)
+        lab = role_label.lower()
+        insight = f"{strong} of the 10 submitted {lab} make the top 10 in at least 60% of resamples."
+        if len(close):
+            insight += (" " + ", ".join(f"#{r.rank} {r.name}" for r in close.itertuples())
+                        + (" are close calls" if len(close) > 1 else " is a close call"))
+            insight += (", level with the best challengers outside the list: "
+                        + ", ".join(f"#{r.rank} {r.name} ({r.top10_share:.0%})" for r in rivals.itertuples()) + "."
+                        if len(rivals) else ".")
+        ui.section(f"How sure are we? Submitted top 20 {lab}",
+                   "Every rating carries sampling noise. We re-ran the ratings on 1,000 resampled versions of the matches to see how stable each place is.")
+        ui.note(insight)
+        ylab = [f"{r.rank}. {r.name}" for r in rows.itertuples()]
+        fig = go.Figure(go.Scatter(
+            x=rows.official_score, y=ylab, mode="markers",
+            error_x=dict(type="data", symmetric=False, array=rows.score_hi - rows.official_score,
+                         arrayminus=rows.official_score - rows.score_lo, color=ui.FADED, thickness=2, width=0),
+            marker=dict(size=11, color=rows.top10_share, colorscale=[[0, "#F6D5E6"], [1, ui.PINK_DEEP]], cmin=0, cmax=0.8),
+            customdata=rows[["score_lo", "score_hi", "top10_share"]].values,
+            hovertemplate="<b>%{y}</b><br>Rating %{x:.2f}<br>90% range %{customdata[0]:.2f} to %{customdata[1]:.2f}"
+                          "<br>Top 10 in %{customdata[2]:.0%} of resamples<extra></extra>"))
+        fig = ui.style_fig(fig, height=max(300, 26 * len(rows) + 90), legend=False)
+        fig.update_yaxes(autorange="reversed", showgrid=False, tickfont=dict(color=ui.INK, size=12))
+        fig.update_xaxes(title_text="Pressure rating (90% range across resamples)", zeroline=True, zerolinecolor=ui.LINE)
+        if len(rows) > 10:
+            fig.add_hline(y=9.5, line_dash="dash", line_color=ui.PINK_DEEP, line_width=1,
+                          annotation_text="top-10 cut", annotation_position="top right")
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+        ui.caption("Dot = submitted rating; line = the range it falls in for 90% of resamples. Darker pink = more often in the top 10.")
+        t = pd.DataFrame({"Rank": rows["rank"], "Player": rows.name, "Rating": rows.official_score,
+                          "90% range": rows.score_lo.map("{:.2f}".format) + " to " + rows.score_hi.map("{:.2f}".format),
+                          "Chance of top 10": rows.top10_share, "Typical rank": rows.rank_median.round(),
+                          "Rank range (90%)": rows.rank_lo.round().astype(int).astype(str) + "–" + rows.rank_hi.round().astype(int).astype(str),
+                          "Verdict": rows.top10_share.map(verdict)})
+        st.dataframe(t, hide_index=True, width="stretch", column_config={
+            "Rank": st.column_config.NumberColumn(format="%d"), "Rating": st.column_config.NumberColumn(format="%.2f"),
+            "Typical rank": st.column_config.NumberColumn(format="%d"),
+            "Chance of top 10": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1,
+                                                                help="Share of 1,000 resamples in which the player finished in the top 10")})
+
+# ------------------------------------------------------------------ RR Auction Board (context only; rankings unchanged)
+def availability(p, status):
+    team = p.ipl_2026_team
+    no_team = (not isinstance(team, str)) or team in ("None", "none", "")
+    if p.country == "Pakistan": return "Not expected (no Pakistani player in the IPL since 2008)", False
+    if team == "Rajasthan Royals": return ("Released by RR: buy back" if status == retention.RELEASED else "Already at RR: retain"), True
+    if status == retention.RETAINED: return f"Retained by {team}", False
+    if status == retention.RELEASED: return f"Released by {team}: auction target", True
+    if p.country == "Bangladesh": return "Uncertain (no Bangladeshi player in IPL 2026)", True
+    if no_team and p.last_season <= 2024: return f"No rated match after the {int(p.last_season)} season: check the player is still active", False
+    if no_team: return "No IPL 2026 squad: auction target", True
+    return f"{team}: only if released", True
+
+
+with T["RR Auction Board"]:
+    ui.section("RR Auction Board", "RR's weakest pressure phases (IPL 2025-2026) and the eligible players who add the most runs under pressure in exactly that phase.")
+    ret_map = load_retention(retention_key())
+    only_sign = st.toggle("Only players RR can sign", key="only_sign")
+    pending = all(v == retention.PENDING for v in ret_map.values()) if ret_map else True
+    ui.caption(("IPL 2027 retention lists not loaded yet: availability is based on IPL 2026 squads." if pending
+                else "Availability uses the loaded IPL 2027 retention lists.") + " ✈ = overseas player.")
+    prof = extra.get("rr_profile")
+    needs = prof[prof.need.astype(bool) & prof.key.isin(["PP", "MID", "DEATH"])] if prof is not None else pd.DataFrame()
+    ordn = lambda k: f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+    for i, n in enumerate(needs.itertuples(), 1):
+        r = "bat" if n.role == "Batting" else "bowl"
+        ph = n.key.lower()
+        cand = players[r][players[r].official_rank.notna() & (players[r][f"{ph}_balls"].fillna(0) >= 30)].copy()
+        av = [availability(p, ret_map.get(p.pid, retention.PENDING)) for p in cand.itertuples()]
+        cand["Availability"] = [a[0] for a in av]
+        cand["_sign"] = [a[1] for a in av]
+        if only_sign:
+            cand = cand[cand._sign]
+        cand = cand.sort_values(f"{ph}_value", ascending=False).head(6)
+        ui.section(f"Need {i}: {n.role} · {n.area}",
+                   f"RR rank {ordn(int(n.rr_rank_of_10))} of 10 · {n.rr_value_per100:+.1f} runs per 100 pressure balls "
+                   f"(league average {n.ipl_avg:+.1f})", space=True)
+        if cand.empty:
+            ui.note(f"No eligible players with 30+ pressure balls in this phase{' who RR can sign' if only_sign else ''}.")
+            continue
+        st.dataframe(pd.DataFrame({
+            "#": range(1, len(cand) + 1),
+            "Player": cand.name + np.where(cand.overseas == "Yes", "  ✈", ""),
+            "Value in this phase": cand[f"{ph}_value"], "Pressure balls": cand[f"{ph}_balls"],
+            "Overall rank": cand.official_rank.map(lambda v: f"#{int(round(v))}"),
+            "Country": cand.country, "Availability": cand.Availability}),
+            hide_index=True, width="stretch", column_config={
+                "Value in this phase": st.column_config.NumberColumn(format="%+.1f", help="Runs added per 100 pressure balls in this phase (shrunk for small samples)"),
+                "Pressure balls": st.column_config.NumberColumn(format="%d")})
+    ui.caption("Context only: this board re-sorts the same ratings by phase. It never changes the submitted rankings, "
+               "which ignore team, nationality and availability.")
+
+
 # ------------------------------------------------------------------ 6. method & tests
-with tabs[5]:
+with T["Methodology and Tests"]:
+    # "The brief, answered": the Round 1 report requirements in the brief's own words (same content as the web tab)
+    _tr = extra.get("test_results"); _sh = extra.get("split_half"); _pv = extra.get("pressure_validation")
+    _elig = {r: int(players[r].official_rank.notna().sum()) for r in ("bat", "bowl")}
+    _sp = lambda k, r: (_sh[(_sh.iloc[:, 0] == k) & (_sh.role == r)].spearman.iloc[0] if _sh is not None else None)
+    _adv = {}
+    if _tr is not None:
+        for _x in _tr[_tr.id == "ADV-D"].itertuples():
+            _m = re.search(r"Spearman (-?[\d.]+)", _x.detail)
+            if _m: _adv["bat" if "(bat)" in _x.rule else "bowl"] = float(_m.group(1))
+    _firm = []
+    for _r in ("bat", "bowl"):
+        _rel = extra.get(f"reliability_{_r}")
+        if _rel is not None:
+            _t10 = players[_r][players[_r].official_rank <= 10]
+            _firm.append(int((_rel.set_index("pid").top10_share.reindex(_t10.pid) >= 0.5).sum()))
+    _swing = ""
+    if _pv is not None:
+        _p, _n = _pv.set_index("situation").loc["Pressure"], _pv.set_index("situation").loc["Normal"]
+        _swing = (f"Pressure balls carry <b>{_p['avg_WP_swing_%'] / _n['avg_WP_swing_%']:.1f}×</b> the win-probability swing of other balls, "
+                  f"with more dismissals ({_p['dismissal_%']:.1f}% vs {_n['dismissal_%']:.1f}%).")
+    _o = meta["official"]
+    _cards = [
+        ("Pressure definition", "The match situations and indicators used, and why", [
+            "A win-probability model scores every ball from <b>runs needed, balls left, wickets in hand and required rate</b> (score, balls and wickets batting first), with competition and season.",
+            f"Each ball's <b>leverage</b> is how far the result could swing on it, measured before it is bowled. The top <b>{meta['pressure_q']:.0%}</b> of balls (leverage {meta['threshold']:.2f}+) are pressure balls.",
+            _swing, "Why not fixed rules (last overs, required rate): they miss most high-stakes balls and flag decided games."]),
+        ("Performance measurement", "Batting and bowling metrics, baselines and rating logic", [
+            "<b>Run value</b> per ball: runs plus the change in expected runs, so a wicket costs runs. The same scale for batters and bowlers (sign reversed).",
+            "Two baselines: the <b>league average in the same situation</b> (competition, innings, phase, pressure level, opposition) and the <b>player's own normal level</b>.",
+            f"Rating = {_o['W_PRESSURE']:.0%} pressure value + {_o['W_DELTA']:.0%} pressure vs normal + {_o['W_CONSISTENCY']:.0%} consistency, each a z-score across eligible players."]),
+        ("Fair comparisons", "Sample sizes, eligibility, match contexts, IPL and T20I", [
+            f"Small samples are pulled toward average (<b>empirical-Bayes shrinkage</b>, about {meta['shrinkage']['bat']['kp']:.0f} / {meta['shrinkage']['bowl']['kp']:.0f} pressure balls for batters / bowlers).",
+            f"Eligible: <b>{_o['MIN_P_BALLS']}+ pressure balls and {_o['MIN_ALL_BALLS']}+ balls</b> in total: {_elig['bat']} batters and {_elig['bowl']} bowlers. No recency or status filter.",
+            "Ratings use <b>IPL matches and T20Is between the 10 established nations</b>; opposition strength is adjusted; rain-revised targets respected.",
+            (f"IPL and T20I are combined with separate context baselines. Their pressure records agree only partly (batters {_adv['bat']:.2f}, bowlers {_adv['bowl']:.2f}), so T20I-heavy picks rest mainly on international evidence." if len(_adv) == 2 else "")]),
+        ("Evidence for the top 10", "Results, comparisons, tables and charts behind the order", [
+            "Every pick's components (pressure value, vs normal, consistency) are in the Rankings table and each Player Profile.",
+            "Independent cross-check: none of the 20 picks has negative <b>win probability added</b> on pressure balls (not an input to the rating).",
+            "Pressure vs Normal shows each pick under pressure against their usual level; How Sure Are We? shows the confidence range of every place."]),
+        ("Reliability and limitations", "Consistency across matches, and where the model is less certain", [
+            (f"<b>1,000 resamples</b> of the matches: places 1–{min(_firm)} in each list make the top 10 in most resamples; the rest are close calls." if _firm else ""),
+            (f"Early vs late seasons (2022–24 vs 2025–26): pressure value carries over for bowlers ({_sp('p_rv100', 'bowl'):.2f}) more than batters ({_sp('p_rv100', 'bat'):.2f})." if _sh is not None else ""),
+            "Limits: weaker first-innings win model, no venue or batter-type match-up adjustment, no recency filter (an inactive player can rank)."]),
+        ("Transparent and reproducible", "Someone else can follow and rebuild it", [
+            "One command (<code>bash run_all.sh</code>) rebuilds every number from the raw data pack; a clean rebuild reproduces results exactly.",
+            (f"<b>{len(_tr)} automated checks</b> run on every build: " + ", ".join(f"{v} {k.lower()}" for k, v in _tr.status.value_counts().items()) + "." if _tr is not None else ""),
+            "All settings live in one file (config.py)."]),
+        ("Data, not reputation", "Rankings supported by the supplied data", [
+            "Only the supplied ball-by-ball and supporting files are used. No external ratings, reputation, nationality or availability inputs.",
+            "Retention, trades and photos are display information only and never reach a rating."]),
+    ]
+    ui.section("The brief, answered", "What the SupeRR Selector Round 1 brief asks the methodology to cover, and how Halla BOL covers each point. The PDF report follows the same order.")
+    ui.html('<div class="hb-brief">' + "".join(
+        f'<article class="hb-bcard c{i % 6}"><header><span class="n">{i + 1}</span><div><h4>{t}</h4><p>{ask}</p></div></header>'
+        f'<ul>{"".join(f"<li>{x}</li>" for x in pts if x)}</ul></article>' for i, (t, ask, pts) in enumerate(_cards)) + "</div>")
     a, b = st.columns([3, 2], gap="large")
     with a:
         ui.section("How the ratings work")

@@ -104,7 +104,7 @@ def _area(r):
 
 
 def _verdict(r):
-    return "weakness (auction need)" if r.need else "strength"
+    return "weakness" if r.need else "strength"
 
 
 def rr_answer(q, ctx):
@@ -136,7 +136,7 @@ def rr_answer(q, ctx):
                          f"(IPL 2025-2026 under pressure; 1st of 10 is the best team.)" for r in rows.itertuples())
     strong = [r for r in p.itertuples() if not r.need]
     weak = [r for r in p.itertuples() if r.need]
-    return ("RR under pressure, IPL 2025-2026 (1st of 10 = best team):\n\n**Weaknesses (auction needs)**\n"
+    return ("RR under pressure, IPL 2025-2026 (1st of 10 = best team):\n\n**Weaknesses**\n"
             + "\n".join(f"- {_area(r).capitalize()}: {_place(r.rr_rank_of_10)}" for r in weak)
             + "\n\n**Strengths**\n" + "\n".join(f"- {_area(r).capitalize()}: {_place(r.rr_rank_of_10)}" for r in strong))
 
@@ -195,7 +195,10 @@ def answer(question, ctx):
         if t is not None:
             c = t.status.value_counts().to_dict()
             return f"{len(t)} automated checks: " + ", ".join(f"{v} {k}" for k, v in c.items()) + "."
-    if re.search(r"\brr\b|rajasthan|royals|our (team|side|squad)", q) and ctx.get("rr_profile") is not None:
+    rr_team = re.search(r"\brr\b|rr's|rajasthan|royals|our (team|side|squad)", q)
+    rr_player = bool(rr_team and re.search(r"\b(most|best|top|who)\b.*\b(batter|bowler|batsman|player|spinner|pacer)s?\b", q)
+                     and not re.search(r"fix|fill|solve|target|buy|sign|pick|weak|struggl|strong", q))
+    if not rr_player and re.search(r"\brr\b|rajasthan|royals|our (team|side|squad)", q) and ctx.get("rr_profile") is not None:
         rr = rr_answer(q, ctx)
         if rr:
             return rr
@@ -208,7 +211,7 @@ def answer(question, ctx):
     found = find_players(q, list(dict.fromkeys(names_all)))
 
     # ---- player questions
-    if found:
+    if found and not rr_player:
         def locate(name):
             for r_ in ([role] + [x for x in ("bat", "bowl") if x != role]):
                 pl, wh = _ranking_for(ctx, r_)
@@ -243,6 +246,8 @@ def answer(question, ctx):
     # ---- list questions (top N, filtered)
     d = pool.copy()
     labels = []
+    if rr_player:
+        d, _ = d[d.ipl_2026_team == "Rajasthan Royals"], labels.append("at RR")
     if re.search(r"\boverseas|foreign\b", q):
         d, _ = d[d.overseas == "Yes"], labels.append("overseas")
     elif re.search(r"\bindian|india\b", q) and not re.search(r"from india", q):
@@ -257,8 +262,40 @@ def answer(question, ctx):
         if k in q:
             d, _ = d[d.best_phase == v], labels.append(f"best in the {v.lower()}")
             break
-    if re.search(r"\btop|best|number one|no\.? ?1|first|leader|rank|who", q) or labels:
-        n = 1 if re.search(r"number one|no\.? ?1|\bthe (top|best) (batter|bowler)\b|who is (the )?(top|best|first)", q) else _top_n(q)
-        head = f"Top {n} {role_label.lower()}" + (" " + " ".join(labels) if labels else "") + f" ({where}):"
+    # what "best" means: a specific measure if the question names one, otherwise the overall pressure rating
+    bat = role == "bat"
+    metrics = [
+        (r"\beconom", None if bat else dict(key="pressure_rate", asc=True, label="economy under pressure",
+                                            fmt=lambda x: f"{x.pressure_rate:.2f} (normal {x.normal_rate:.2f})")),
+        (r"strike ?rate|\bsr\b|fastest|hitter", dict(key="pressure_rate", asc=False, label="strike rate under pressure",
+                                                     fmt=lambda x: f"{x.pressure_rate:.1f} (normal {x.normal_rate:.1f})") if bat else None),
+        (r"wicket", None if bat else dict(key="pw", asc=False, label="wickets under pressure",
+                                          fmt=lambda x: f"{int(x.pw)} in {int(x.pn)} pressure balls")),
+        (r"consisten|reliab", dict(key="consistency", asc=False, label="consistency",
+                                   fmt=lambda x: f"above par in {x.consistency * 100:.0f}% of pressure matches")),
+        (r"impact|pressure value|runs added", dict(key="p_rv100", asc=False, label="pressure value",
+                                                    fmt=lambda x: f"{x.p_rv100:+.1f} per 100 pressure balls")),
+    ]
+    metric = next((m for rx, m in metrics if m and re.search(rx, q)), None)
+    if metric:
+        d = d.sort_values(metric["key"], ascending=metric["asc"], kind="stable")
+    asks_list = re.search(r"\btop\s*\d|\b(batters|bowlers|batsmen|players|spinners|pacers|list|all|ranking|rankings)\b", q)
+    asks_best = re.search(r"\b(best|top|number one|no\.? ?1|first|greatest|leader|most|highest|lowest|tightest|cheapest)\b", q)
+    if asks_best and not asks_list and len(d):                 # one player: answer with that player, not a list
+        r = d.iloc[0]
+        what = metric["label"] if metric else "pressure rating"
+        quals = [re.sub(r"^best in the ", "in the ", l) for l in labels]
+        lead = (f"The best {'batter' if bat else 'bowler'}{(' ' + ' '.join(quals)) if quals else ''} by **{what}** is **{r['name']}**"
+                + (f": {metric['fmt'](r)}." if metric else f", rated {r.score:.2f}."))
+        nxt = ", ".join(f"{x['name']} ({metric['fmt'](x).split(' (')[0]})" if metric else f"{x['name']} ({x.score:.2f})"
+                        for _, x in d.iloc[1:3].iterrows())
+        return lead + "\n\n" + _profile(r, role, where) + (f"\n\nNext best: {nxt}." if nxt else "")
+    if re.search(r"\btop|best|number one|no\.? ?1|first|leader|rank|who", q) or labels or metric:
+        n = _top_n(q)
+        head = (f"Top {n} {role_label.lower()}" + (" " + " ".join(labels) if labels else "")
+                + (f" by {metric['label']}" if metric else "") + f" ({where}):")
+        if metric:
+            return head + "\n" + "\n".join(f"{i + 1}. **{x['name']}** · {x.country} · {metric['fmt'](x)}"
+                                              for i, (_, x) in enumerate(d.head(n).iterrows()))
         return head + "\n" + _fmt_rank_list(d, n, role_label)
     return UNMATCHED + "\n\n" + HELP

@@ -9,31 +9,38 @@ import plotly.graph_objects as go
 import streamlit as st
 
 # ------------------------------------------------------------------ tokens
-PINK = "#E5007D"
-PINK_DEEP = "#C90068"
-PINK_SOFT = "#FCEAF3"
-PINK_LINE = "#F5C7DF"
-BG = "#FAF8FA"
+PINK = "#E91E8C"
+PINK_DEEP = "#BE1873"
+PINK_SOFT = "#FCE7F3"
+PINK_LINE = "#F6B9DA"
+BG = "#F7F8FC"
 CARD = "#FFFFFF"
-INK = "#25222B"
-MUTED = "#77717D"
-LINE = "#EBE5EB"
-GRID = "#F2EDF2"
-OK = "#16865D"
-INK_SOFT = "#3B3442"          # dark complement, used only to separate categories
-FADED = "#D5CCD7"             # "everyone else" in scatters
+INK = "#172033"
+MUTED = "#687386"
+LINE = "#E5E7EB"
+GRID = "#EEF0F4"
+OK = "#15803D"
+INK_SOFT = "#2563EB"          # blue complement: the "normal" / second series next to pink
+BLUE = "#2563EB"
+BLUE_INK = "#1D4ED8"
+BLUE_SOFT = "#EAF1FE"
+BLUE_LINE = "#BFD3FB"
+NAVY = "#172554"
+AMBER = "#B45309"
+MARK = "#8FB0F3"            # quiet blue for bars that are not the selected player
+FADED = "#C9D0DC"             # "everyone else" in scatters
 GOLD, SILVER, BRONZE = "#C9A227", "#9EA3A8", "#B7733A"
 MEDAL = {1: GOLD, 2: SILVER, 3: BRONZE}
 MEDAL_ICON = {1: "🥇", 2: "🥈", 3: "🥉"}
 
-PALETTE = [PINK, INK_SOFT, "#F49AC8", "#8C2A5F", "#B9B0BD", "#6E6276", "#FF6BB5", "#A3005A", "#D9C8D6", "#4E4656"]
+PALETTE = [PINK, "#2563EB", "#F49AC8", "#172554", "#38BDF8", "#8B5CF6", "#0F766E", "#D97706", "#93C5FD", "#687386"]
 PINK_SCALE = [[0, "#FFFFFF"], [0.15, PINK_SOFT], [0.45, "#F49AC8"], [0.75, PINK], [1, "#7A0043"]]
 FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
 SHADOW = "0 1px 2px rgba(37,34,43,.04)"
 
 CSS = f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap');
 
 html, body, .stApp, .stMarkdown, p, li, label, input, textarea, button, h1, h2, h3, h4, h5,
 [data-baseweb="tab"], [data-testid="stWidgetLabel"], [data-testid="stCaptionContainer"] {{ font-family: {FONT}; }}
@@ -110,7 +117,7 @@ section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"]:has(.hb-sid
 .hb-sub em {{ font-style: normal; color: {INK}; font-weight: 500; }}
 .hb-status {{ font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 999px; white-space: nowrap; }}
 .hb-status.ok {{ color: {OK}; background: #EDF7F2; border: 1px solid #D3EBDF; }}
-.hb-status.custom {{ color: {PINK_DEEP}; background: {PINK_SOFT}; border: 1px solid {PINK_LINE}; }}
+.hb-status.custom {{ color: {AMBER}; background: #FEF3E2; border: 1px solid #F7D9AE; }}
 .hb-status i {{ font-style: normal; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
   background: currentColor; margin-right: 7px; vertical-align: 1px; }}
 
@@ -126,6 +133,20 @@ section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"]:has(.hb-sid
 .hb-kpi-value {{ font-size: clamp(22px, 2vw, 28px); font-weight: 700; letter-spacing: -.02em; color: {INK}; margin-top: 4px; line-height: 1.15; }}
 .hb-kpi-value small {{ font-size: 14px; color: {MUTED}; font-weight: 600; }}
 .hb-kpi-sub {{ font-size: 12px; color: {MUTED}; margin-top: 2px; }}
+/* colour pass: per-card accent, same tokens as the web dashboard (light values, all >= 4.5:1 on the card) */
+.hb-kpi {{ --acc: #E5007D; --acc-ink: #C90068; position: relative; overflow: hidden; border-radius: 12px; border-left-width: 1px;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--acc) 12%, #FFFFFF) 0%, #FFFFFF 58%);
+  border: 1px solid color-mix(in srgb, var(--acc) 30%, {LINE}); }}
+.hb-kpi::before {{ content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: linear-gradient(90deg, var(--acc), color-mix(in srgb, var(--acc) 25%, transparent)); }}
+.hb-kpi.t-blue {{ --acc: #2563EB; --acc-ink: #1D4ED8; }} .hb-kpi.t-teal {{ --acc: #0F766E; --acc-ink: #0F766E; }}
+.hb-kpi.t-purple {{ --acc: #8B5CF6; --acc-ink: #7C3AED; }} .hb-kpi.t-amber {{ --acc: #D97706; --acc-ink: #B45309; }}
+.hb-kpi.t-green {{ --acc: #16A34A; --acc-ink: {OK}; }}
+.hb-kpi .hb-kpi-value {{ color: var(--acc-ink); }}
+.hb-kpi .hb-kpi-label {{ color: #3B3442; font-weight: 600; }}
+.hb-kpi.t-green .hb-kpi-sub, .hb-kpi.t-amber .hb-kpi-sub {{ color: var(--acc-ink); font-weight: 600; }}
+.hb-kpi-ico {{ display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; flex: none;
+  color: var(--acc-ink); background: color-mix(in srgb, var(--acc) 15%, transparent); }}
 
 /* ---------- tabs ---------- */
 .stTabs [data-baseweb="tab-list"] {{ gap: 26px; border-bottom: 1px solid {LINE}; overflow-x: auto; scrollbar-width: none; }}
@@ -134,11 +155,12 @@ section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"]:has(.hb-sid
 .stTabs [data-baseweb="tab"] p {{ font-size: 14px; font-weight: 500; color: {INK}; }}
 @media (hover: hover) {{ .stTabs [data-baseweb="tab"]:hover p {{ color: {PINK_DEEP}; }} }}
 .stTabs [aria-selected="true"] p {{ color: {INK}; font-weight: 700; }}
-.stTabs [data-baseweb="tab-highlight"] {{ background: {PINK}; height: 2px; }}
+.stTabs [data-baseweb="tab-highlight"] {{ background: {BLUE}; height: 2px; }}
+.stTabs [aria-selected="true"] p {{ color: {BLUE_INK} !important; }}
 .stTabs [data-baseweb="tab-border"] {{ display: none; }}
 .stTabs [data-baseweb="tab-panel"], .stTabs [role="tabpanel"] {{ padding-top: 28px !important; }}   /* breathing room between the tab bar and the first heading */
 /* keyboard focus on a tab: soft pink pill instead of a hard outline box (the pink underline marks the open tab) */
-.stTabs :is([data-baseweb="tab"], [role="tab"]):focus-visible {{ outline: none !important; background: {PINK_SOFT}; border-radius: 6px; }}
+.stTabs :is([data-baseweb="tab"], [role="tab"]):focus-visible {{ outline: none !important; background: {BLUE_SOFT}; border-radius: 6px; }}
 .stTabs :is([data-baseweb="tab"], [role="tab"]):focus:not(:focus-visible) {{ outline: none !important; }}
 
 /* ---------- sections ---------- */
@@ -172,7 +194,7 @@ section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"]:has(.hb-sid
   transition-property: border-color; transition-duration: 150ms; transition-timing-function: ease-out; }}
 [data-baseweb="select"] > div:focus-within {{ border-color: {PINK} !important; }}
 @media (hover: hover) {{ [data-baseweb="select"] > div:hover {{ border-color: {PINK_LINE} !important; }} }}
-[data-baseweb="tag"] {{ background: {PINK_SOFT} !important; color: {PINK_DEEP} !important; }}
+[data-baseweb="tag"] {{ background: {BLUE_SOFT} !important; color: {BLUE_INK} !important; }}
 
 /* compact inline dropdowns (view / colour), like a filter bar */
 .st-key-hb_controls {{ margin: 2px 0 2px 0; }}
@@ -183,7 +205,7 @@ section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"]:has(.hb-sid
 .st-key-hb_controls [data-baseweb="select"] input {{ font-size: 13px !important; font-weight: 500; color: {INK}; }}
 .st-key-hb_controls [data-baseweb="select"] svg {{ color: {INK}; width: 18px; }}
 [data-testid="stHeaderActionElements"], .hb-sec h3 a {{ display: none !important; }}
-ul[role="listbox"] li[aria-selected="true"] {{ background: {PINK_SOFT} !important; color: {PINK_DEEP} !important; font-weight: 600; }}
+ul[role="listbox"] li[aria-selected="true"] {{ background: {BLUE_SOFT} !important; color: {BLUE_INK} !important; font-weight: 600; }}
 
 /* dropdowns (this Streamlit uses react-aria: the box is [role="group"]) */
 [data-testid="stSelectbox"] [role="group"], [data-testid="stMultiSelect"] [role="group"] {{
@@ -195,7 +217,7 @@ ul[role="listbox"] li[aria-selected="true"] {{ background: {PINK_SOFT} !importan
   border-color: {PINK_LINE} !important; }} }}
 [data-testid="stSelectbox"] [role="group"] button, [data-testid="stSelectbox"] [role="group"] [role="separator"] {{
   border: none !important; box-shadow: none !important; background: transparent !important; }}
-[role="listbox"] [role="option"][aria-selected="true"] {{ background: {PINK_SOFT} !important; color: {PINK_DEEP} !important; font-weight: 600; }}
+[role="listbox"] [role="option"][aria-selected="true"] {{ background: {BLUE_SOFT} !important; color: {BLUE_INK} !important; font-weight: 600; }}
 :is(.st-key-hb_controls, .st-key-hb_filterbar) [data-testid="stSelectbox"] [role="group"] {{ min-height: 34px !important; height: 34px; padding: 0 2px 0 4px; }}
 :is(.st-key-hb_controls, .st-key-hb_filterbar) [data-testid="stSelectbox"] input {{ font-size: 13px !important; font-weight: 500; color: {INK}; height: 32px; }}
 :is(.st-key-hb_controls, .st-key-hb_filterbar) [data-testid="stSelectbox"] svg {{ width: 16px; height: 16px; color: {INK}; }}
@@ -203,10 +225,10 @@ ul[role="listbox"] li[aria-selected="true"] {{ background: {PINK_SOFT} !importan
 :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [role="group"] svg {{ width: 16px !important; height: 16px !important; color: {INK} !important; }}
 /* one hover everywhere: soft pink row for dropdown options and the country checklist */
 @media (hover: hover) {{
-  [role="listbox"] [role="option"]:hover {{ background: {PINK_SOFT} !important; }}
-  .st-key-hb_cty_list [data-testid="stCheckbox"]:hover {{ background: {PINK_SOFT}; }}
+  [role="listbox"] [role="option"]:hover {{ background: {BLUE_SOFT} !important; }}
+  .st-key-hb_cty_list [data-testid="stCheckbox"]:hover {{ background: {BLUE_SOFT}; }}
 }}
-[role="listbox"] [role="option"][data-focused="true"] {{ background: {PINK_SOFT} !important; }}
+[role="listbox"] [role="option"][data-focused="true"] {{ background: {BLUE_SOFT} !important; }}
 .st-key-hb_cty_list [data-testid="stCheckbox"] {{ border-radius: 6px; padding: 0 6px; transition: background-color .12s ease-out; }}
 /* chart hover card: same surface as the KPI cards (white, soft pink edge, light shadow) */
 .js-plotly-plot .hoverlayer .hovertext path {{ fill: {CARD} !important; stroke: {PINK_LINE} !important; stroke-width: 1px !important;
@@ -224,7 +246,7 @@ ul[role="listbox"] li[aria-selected="true"] {{ background: {PINK_SOFT} !importan
 button[data-variant="segmented_control"] {{ border: none !important; border-radius: 6px !important; background: transparent !important;
   min-height: 30px; padding: 3px 12px !important; transition-property: background-color, scale; transition-duration: 150ms; transition-timing-function: ease-out; }}
 button[data-variant="segmented_control"] p {{ font-size: 13px; font-weight: 500; color: {INK}; }}
-@media (hover: hover) {{ button[data-variant="segmented_control"]:not([aria-checked="true"]):hover {{ background: {PINK_SOFT} !important; }} }}
+@media (hover: hover) {{ button[data-variant="segmented_control"]:not([aria-checked="true"]):hover {{ background: {BLUE_SOFT} !important; }} }}
 button[data-variant="segmented_control"][aria-checked="true"] {{ background: {PINK} !important; box-shadow: 0 1px 2px rgba(201,0,104,.25) !important; }}
 button[data-variant="segmented_control"][aria-checked="true"] p {{ color: #fff !important; font-weight: 600; }}
 @media (prefers-reduced-motion: no-preference) {{
@@ -315,6 +337,22 @@ button[data-variant="segmented_control"][aria-checked="true"] p {{ color: #fff !
   .hb-loader-ball {{ animation: hb-spin 1.1s linear infinite; }}
   .hb-loader-bar i {{ animation: hb-bar 1s ease-in-out infinite; }}
 }}
+/* "The brief, answered" cards (Methodology tab) */
+.hb-brief {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 4px 0 18px; }}
+.hb-bcard {{ --hc: #E91E8C; border: 1px solid {LINE}; border-top: 3px solid var(--hc); border-radius: 12px; padding: 14px 16px;
+  background: color-mix(in srgb, var(--hc) 5%, #FFFFFF); }}
+.hb-bcard.c1 {{ --hc: #7C3AED; }} .hb-bcard.c2 {{ --hc: #2563EB; }} .hb-bcard.c3 {{ --hc: #0284C7; }} .hb-bcard.c4 {{ --hc: #0F766E; }} .hb-bcard.c5 {{ --hc: #B45309; }}
+.hb-bcard header {{ display: flex; gap: 10px; align-items: flex-start; margin-bottom: 6px; }}
+.hb-bcard .n {{ flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--hc); color: #fff; font: 700 12px/1 Manrope, Inter, sans-serif; }}
+.hb-bcard h4 {{ margin: 0; color: var(--hc); font: 700 15px/1.3 Manrope, Inter, sans-serif; }}
+.hb-bcard header p {{ margin: 2px 0 0; font-size: 12px; color: {MUTED}; font-style: italic; }}
+.hb-bcard ul {{ margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }}
+.hb-bcard li {{ margin: 0 0 4px; }}
+.hb-bcard:nth-child(7) {{ grid-column: 1 / -1; }}
+@media (max-width: 900px) {{ .hb-brief {{ grid-template-columns: 1fr; }} .hb-bcard:nth-child(7) {{ grid-column: auto; }} }}
+/* blue + pink theme: Manrope headings and figures (17 Nov 2026) */
+h1, h2, h3, .hb-title, .hb-kpi-value, .hb-word {{ font-family: Manrope, Inter, -apple-system, sans-serif !important; }}
+.hb-kpi-value {{ font-weight: 800; }}
 </style>
 """
 
@@ -402,14 +440,29 @@ def header(title, suffix, sub, context, submitted):
 <p class="hb-sub">{escape(sub)} <em>{escape(context)}</em></p></div>{status}</div>""")
 
 
+KPI_TONES = ["pink", "blue", "teal", "purple", "amber"]          # cycled when a card sets no tone
+KPI_ICON = {
+    "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    "eye": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    "check": '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',
+    "alert": '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+    "bolt": '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+}
+
+
 def kpis(items):
-    """items: list of dicts(label, value, sub=None, help=None, unit=None). All cards carry equal weight."""
+    """items: list of dicts(label, value, sub=None, help=None, unit=None, tone=None, icon=None).
+    Each card gets an accent colour (tone) and an optional decorative icon, matching the web dashboard."""
     cards = []
-    for k in items:
+    for i, k in enumerate(items):
+        tone = k.get("tone") or KPI_TONES[i % len(KPI_TONES)]
+        ico = (f'<span class="hb-kpi-ico" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" '
+               f'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">{KPI_ICON[k["icon"]]}</svg></span>'
+               if k.get("icon") in KPI_ICON else "")
         q = f'<span class="q" title="{escape(k["help"])}">?</span>' if k.get("help") else ""
         unit = f' <small>{escape(k["unit"])}</small>' if k.get("unit") else ""
         sub = f'<div class="hb-kpi-sub">{escape(k["sub"])}</div>' if k.get("sub") else ""
-        cards.append(f'<div class="hb-kpi"><div class="hb-kpi-label">{escape(k["label"])}{q}</div>'
+        cards.append(f'<div class="hb-kpi t-{tone}"><div class="hb-kpi-label">{ico}{escape(k["label"])}{q}</div>'
                      f'<div class="hb-kpi-value">{escape(str(k["value"]))}{unit}</div>{sub}</div>')
     html(f'<div class="hb-kpis" style="--n:{len(items)}">{"".join(cards)}</div>')
 
@@ -516,7 +569,7 @@ def ranking_chart(df, group_col=None, group_kind=None, rate_label="", rate_fmt="
              f"{rate_label} %{{customdata[6]:{rate_fmt}}}<extra></extra>")
     fig = go.Figure()
     if group_col is None:
-        colors = [PINK_DEEP if int(r) == 1 else PINK for r in df["rank"]]
+        colors = [PINK if int(r) == 1 else MARK for r in df["rank"]]   # leader pink, the rest quiet blue (as the web)
         fig.add_bar(x=df.score, y=df.ylab, orientation="h", marker_color=colors, customdata=cd, hovertemplate=hover,
                     text=df.score.map(lambda v: f"{v:.2f}"), textposition="outside", cliponaxis=False,
                     textfont=dict(color=INK, size=12), showlegend=False)
